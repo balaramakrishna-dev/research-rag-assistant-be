@@ -1,0 +1,9 @@
+from typing import Protocol
+
+class Embedder(Protocol):
+    @property
+    def dimension(self) -> int: ...
+
+    def embed_query(self, text: str)  -> list[float]: ...
+
+    def embed_document(self, texts: list[str]) -> list[list[float]]: ...
