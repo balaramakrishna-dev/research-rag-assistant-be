@@ -35,9 +35,9 @@ class ChunkRepository:
     def keyword_search(self, query: str, limit: int) -> list[ChunkHit]:
         rows = self._conn.execute(
             """
-                SELECT id, document_id, page_number, content, ts_rank_cd(content_tsv, q) AS score
-                FROM chunks, websearch_to_tsquery('english', %s) AS q
-                WHERE content_tsv @@ q
+                SELECT id, document_id, page_number, content, paradedb.score(id) AS score
+                FROM chunks
+                WHERE content @@@ %s
                 ORDER BY score DESC
                 LIMIT %s
             """,
