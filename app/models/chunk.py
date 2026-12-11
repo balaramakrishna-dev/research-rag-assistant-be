@@ -14,3 +14,7 @@ class ChunkHit:
     page_number: int
     content: str
     score: float
+
+@dataclass(frozen=True, slots=True)
+class SearchFilters:
+    document_ids: tuple[int, ...] | None = None
