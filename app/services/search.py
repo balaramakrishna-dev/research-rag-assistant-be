@@ -1,8 +1,8 @@
 from dataclasses import replace
 
-from app.models.chunk import ChunkHit
+from app.models.chunk import ChunkHit, SearchFilters
 from app.repositories.chunks import ChunkRepository
-from app.services.interfaces import Embedder
+from app.services.interfaces import Embedder, Reranker
 
 RRF_K = 60
 
@@ -20,12 +20,20 @@ def reciprocal_rank_fusion(*ranked_lists: list[ChunkHit], k: int = RRF_K) -> lis
 
 
 class HybridSearchService:
-    def __init__(self, repo: ChunkRepository, embedder: Embedder) -> None:
+    def __init__(self, repo: ChunkRepository, embedder: Embedder, reranker: Reranker) -> None:
         self._repo = repo
         self._embedder = embedder
+        self._reranker = reranker
 
-    def search(self, query: str, limit: int = 5, candidates: int = 20) -> list[ChunkHit]:
+    def search(
+        self,
+        query: str,
+        limit: int = 5,
+        candidates: int = 20,
+        filters: SearchFilters | None = None,
+    ) -> list[ChunkHit]:
         query_embedding = self._embedder.embed_query(query)
-        vector_hits = self._repo.vector_search(query_embedding, candidates)
-        keyword_hits = self._repo.keyword_search(query, candidates)
-        return reciprocal_rank_fusion(vector_hits, keyword_hits)[:limit]
+        vector_hits = self._repo.vector_search(query_embedding, candidates, filters)
+        keyword_hits = self._repo.keyword_search(query, candidates, filters)
+        fused = reciprocal_rank_fusion(vector_hits, keyword_hits)[:candidates]
+        return self._reranker.rerank(query, fused, limit)
