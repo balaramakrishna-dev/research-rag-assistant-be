@@ -10,6 +10,10 @@ from app.services.interfaces import Embedder, TextSplitter
 from app.services.loaders.registry import LoaderRegistry
 
 
+class EmptyDocumentError(ValueError):
+    pass
+
+
 @dataclass(frozen=True, slots=True)
 class IngestionResult:
     document_id: int
@@ -51,6 +55,10 @@ class IngestionService:
             for page in loaded.pages
             for text in self._splitter.split_text(page.text)
         ]
+        if not pieces:
+            # Storing it would make the hash check skip every later upload.
+            raise EmptyDocumentError(f"No extractable text in {file_name}")
+
         vectors = self._embedder.embed_document([text for _, text in pieces])
 
         # Same name, new content = new version: replace the old one.

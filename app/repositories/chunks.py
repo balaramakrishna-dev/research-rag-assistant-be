@@ -39,7 +39,7 @@ class ChunkRepository:
             """
                 SELECT id, document_id, page_number, content, paradedb.score(id) AS score
                 FROM chunks
-                WHERE content @@@ %s
+                WHERE content ||| %s
                   AND (%s::int[] IS NULL OR document_id = ANY(%s::int[]))
                 ORDER BY score DESC
                 LIMIT %s

@@ -4,7 +4,6 @@ from pathlib import Path
 from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile, status
 
 from app.api.deps import LoaderRegistryDep, build_ingestion_service
-from app.api.deps import build_ingestion_service
 from app.core.config import settings
 from app.db.session import pool
 from app.schemas.document import UploadAccepted
@@ -17,7 +16,7 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 def _ingest_in_background(file_name: str, data: bytes) -> None:
     try:
         with pool.connection() as conn:
-            result = build_ingestion_service(conn).ingest_pdf(file_name, data)
+            result = build_ingestion_service(conn).ingest(file_name, data)
         logger.info("Ingested %s: %s", file_name, result)
     except Exception:
         logger.exception("Ingestion failed for %s", file_name)
