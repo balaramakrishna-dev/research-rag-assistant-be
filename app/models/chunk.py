@@ -6,6 +6,7 @@ class NewChunk:
     page_number: int
     content: str
     embedding: list[float]
+    embedding_model: str
 
 @dataclass(frozen=True, slots=True)
 class ChunkHit:

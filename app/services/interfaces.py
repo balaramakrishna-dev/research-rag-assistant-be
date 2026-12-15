@@ -12,3 +12,7 @@ class Embedder(Protocol):
 
 class Reranker(Protocol):
     def rerank(self, query: str, hits: list[ChunkHit], limit: int) -> list[ChunkHit]: ...
+
+
+class TextSplitter(Protocol):
+    def split_text(self, text: str) -> list[str]: ...

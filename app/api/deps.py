@@ -3,14 +3,18 @@ from typing import Annotated
 
 from fastapi import Depends
 from psycopg import Connection
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from app.core.config import settings
 from app.db.session import get_connection
 from app.repositories.chunks import ChunkRepository
 from app.services.embeddings import OllamaEmbedder
-from app.services.interfaces import Embedder, Reranker
+from app.services.interfaces import Embedder, Reranker, TextSplitter
 from app.services.search import HybridSearchService
 from app.services.reranker import CrossEncoderReranker
+from app.repositories.documents import DocumentRepository
+from app.services.ingestion import IngestionService
+
 
 @lru_cache
 def get_embedder() -> Embedder:
@@ -24,6 +28,24 @@ def get_embedder() -> Embedder:
 def get_reranker() -> Reranker:
     return CrossEncoderReranker(model=settings.reranker_model)
 
+
+@lru_cache
+def get_text_splitter() -> TextSplitter:
+    return RecursiveCharacterTextSplitter(
+        chunk_size=settings.chunk_size,
+        chunk_overlap=settings.chunk_overlap,
+    )
+
+
+def build_ingestion_service(conn: Connection) -> IngestionService:
+    """Composition root for ingestion; used outside request scope too."""
+    return IngestionService(
+        DocumentRepository(conn),
+        ChunkRepository(conn),
+        get_embedder(),
+        get_text_splitter(),
+        settings.embedding_model,
+    )
 
 ConnDep = Annotated[Connection, Depends(get_connection)]
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]

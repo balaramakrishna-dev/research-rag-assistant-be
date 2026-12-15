@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     chunk_size: int = 800
     chunk_overlap: int = 200
     embedding_dimension: int = 768
+    max_upload_bytes: int = 20 * 1024 * 1024
 
     model_config = SettingsConfigDict(env_file=".env")
 
