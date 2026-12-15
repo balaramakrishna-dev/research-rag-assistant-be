@@ -8,6 +8,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from app.core.config import settings
 from app.db.session import get_connection
 from app.repositories.chunks import ChunkRepository
+from app.services.chunking import SectionSplitter
 from app.services.embeddings import OllamaEmbedder
 from app.services.interfaces import Embedder, Reranker, TextSplitter
 from app.services.search import HybridSearchService
@@ -16,6 +17,9 @@ from app.repositories.documents import DocumentRepository
 from app.services.ingestion import IngestionService
 from app.services.loaders.pdf import PdfLoader
 from app.services.loaders.registry import LoaderRegistry
+from app.services.loaders.text import TextLoader
+from app.services.loaders.docx import DocxLoader
+from app.services.loaders.html import HtmlLoader
 
 
 @lru_cache
@@ -41,7 +45,16 @@ def get_text_splitter() -> TextSplitter:
 
 @lru_cache
 def get_loader_registry() -> LoaderRegistry:
-    return LoaderRegistry({".pdf": PdfLoader()})
+    text_loader = TextLoader()
+    html_loader = HtmlLoader()
+    return LoaderRegistry({
+        ".pdf": PdfLoader(),
+        ".txt": text_loader,
+        ".md": text_loader,
+        ".docx": DocxLoader(),
+        ".html": html_loader,
+        ".htm": html_loader,
+    })
 
 
 def build_ingestion_service(conn: Connection) -> IngestionService:
@@ -51,7 +64,7 @@ def build_ingestion_service(conn: Connection) -> IngestionService:
         ChunkRepository(conn),
         get_loader_registry(),
         get_embedder(),
-        get_text_splitter(),
+        SectionSplitter(get_text_splitter()),
         settings.embedding_model,
     )
 

@@ -6,8 +6,9 @@ from app.models.chunk import NewChunk
 from app.models.document import NewDocument
 from app.repositories.chunks import ChunkRepository
 from app.repositories.documents import DocumentRepository
-from app.services.interfaces import Embedder, TextSplitter
+from app.services.interfaces import Embedder
 from app.services.loaders.registry import LoaderRegistry
+from app.services.chunking import SectionSplitter
 
 
 class EmptyDocumentError(ValueError):
@@ -28,7 +29,7 @@ class IngestionService:
         chunks: ChunkRepository,
         loaders: LoaderRegistry,
         embedder: Embedder,
-        splitter: TextSplitter,
+        splitter: SectionSplitter,
         embedding_model: str,
     ) -> None:
         self._documents = documents
@@ -50,25 +51,27 @@ class IngestionService:
         loaded = loader.load(data)
         title = loaded.title or Path(file_name).stem
 
-        pieces = [
-            (page.page_number, text)
-            for page in loaded.pages
-            for text in self._splitter.split_text(page.text)
-        ]
+        pieces = self._splitter.split(loaded.pages)
         if not pieces:
             # Storing it would make the hash check skip every later upload.
             raise EmptyDocumentError(f"No extractable text in {file_name}")
 
-        vectors = self._embedder.embed_document([text for _, text in pieces])
+        vectors = self._embedder.embed_document([p.text for p in pieces])
+
+        chunks = [
+            NewChunk(
+                chunk_index=i,
+                page_number=piece.page_number,
+                section=piece.section,
+                content=piece.text,
+                embedding=vector,
+                embedding_model=self._embedding_model,
+            )
+            for i, (piece, vector) in enumerate(zip(pieces, vectors, strict=True))
+        ]
 
         # Same name, new content = new version: replace the old one.
         self._documents.delete_by_file_name(file_name)
         document_id = self._documents.add(NewDocument(title, file_name, content_hash))
-        self._chunks.add_chunks(
-            document_id,
-            [
-                NewChunk(i, page_number, text, vector, self._embedding_model)
-                for i, ((page_number, text), vector) in enumerate(zip(pieces, vectors))
-            ],
-        )
+        self._chunks.add_chunks(document_id, chunks)
         return IngestionResult(document_id, len(pieces), skipped=False)

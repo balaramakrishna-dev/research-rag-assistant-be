@@ -19,6 +19,3 @@ def create_app() -> FastAPI:
 
 app = create_app()
 
-
-
-fastapi uvicorn python-multipart pydantic-settings python-dotenv psycopg[binary] psycopg-pool pgvector alembic sqlalchemy pymupdf langchain-text-splitters langchain-ollama sentence-transformers

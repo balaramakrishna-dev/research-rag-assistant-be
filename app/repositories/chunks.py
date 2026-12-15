@@ -12,11 +12,12 @@ class ChunkRepository:
             cur.executemany(
                 """
                 INSERT INTO chunks
-                    (document_id, chunk_index, page_number, content, embedding, embedding_model)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                    (document_id, chunk_index, page_number, section, content, embedding, embedding_model)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 """,
                 [
-                    (document_id, c.chunk_index, c.page_number, c.content, c.embedding, c.embedding_model)
+                    (document_id, c.chunk_index, c.page_number, c.section,
+                     c.content, c.embedding, c.embedding_model)
                     for c in chunks
                 ],
             )
