@@ -1,5 +1,8 @@
 from typing import Protocol
+
 from app.models.chunk import ChunkHit
+from app.models.document import LoadedDocument
+
 
 class Embedder(Protocol):
     @property
@@ -16,3 +19,7 @@ class Reranker(Protocol):
 
 class TextSplitter(Protocol):
     def split_text(self, text: str) -> list[str]: ...
+
+
+class DocumentLoader(Protocol):
+    def load(self, data: bytes) -> LoadedDocument: ...

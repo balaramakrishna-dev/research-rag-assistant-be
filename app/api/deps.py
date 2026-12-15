@@ -14,6 +14,8 @@ from app.services.search import HybridSearchService
 from app.services.reranker import CrossEncoderReranker
 from app.repositories.documents import DocumentRepository
 from app.services.ingestion import IngestionService
+from app.services.loaders.pdf import PdfLoader
+from app.services.loaders.registry import LoaderRegistry
 
 
 @lru_cache
@@ -37,11 +39,17 @@ def get_text_splitter() -> TextSplitter:
     )
 
 
+@lru_cache
+def get_loader_registry() -> LoaderRegistry:
+    return LoaderRegistry({".pdf": PdfLoader()})
+
+
 def build_ingestion_service(conn: Connection) -> IngestionService:
     """Composition root for ingestion; used outside request scope too."""
     return IngestionService(
         DocumentRepository(conn),
         ChunkRepository(conn),
+        get_loader_registry(),
         get_embedder(),
         get_text_splitter(),
         settings.embedding_model,
@@ -61,3 +69,5 @@ def get_search_service(repo: ChunkRepoDep, embedder: EmbedderDep, reranker: Rera
     return HybridSearchService(repo, embedder, reranker)
 
 SearchServiceDep = Annotated[HybridSearchService, Depends(get_search_service)]
+
+LoaderRegistryDep = Annotated[LoaderRegistry, Depends(get_loader_registry)]

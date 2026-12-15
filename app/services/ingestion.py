@@ -2,13 +2,12 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-import pymupdf
-
 from app.models.chunk import NewChunk
 from app.models.document import NewDocument
 from app.repositories.chunks import ChunkRepository
 from app.repositories.documents import DocumentRepository
 from app.services.interfaces import Embedder, TextSplitter
+from app.services.loaders.registry import LoaderRegistry
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,37 +22,39 @@ class IngestionService:
         self,
         documents: DocumentRepository,
         chunks: ChunkRepository,
+        loaders: LoaderRegistry,
         embedder: Embedder,
         splitter: TextSplitter,
         embedding_model: str,
     ) -> None:
         self._documents = documents
         self._chunks = chunks
+        self._loaders = loaders
         self._embedder = embedder
         self._splitter = splitter
         self._embedding_model = embedding_model
 
-    def ingest_pdf(self, file_name: str, data: bytes) -> IngestionResult:
-        content_hash = hashlib.sha256(data).hexdigest()
+    def ingest(self, file_name: str, data: bytes) -> IngestionResult:
+        # Resolve the loader first: unsupported files fail before any DB work.
+        loader = self._loaders.for_file(file_name)
 
+        content_hash = hashlib.sha256(data).hexdigest()
         existing_id = self._documents.find_id_by_hash(content_hash)
         if existing_id is not None:
             return IngestionResult(existing_id, 0, skipped=True)
 
-        # Same name, new content = new version: replace the old one.
-        self._documents.delete_by_file_name(file_name)
-
-        with pymupdf.open(stream=data, filetype="pdf") as pdf:
-            title = pdf.metadata.get("title") or Path(file_name).stem
-            pages = [(page.number + 1, page.get_text()) for page in pdf]
+        loaded = loader.load(data)
+        title = loaded.title or Path(file_name).stem
 
         pieces = [
-            (page_number, text)
-            for page_number, page_text in pages
-            for text in self._splitter.split_text(page_text)
+            (page.page_number, text)
+            for page in loaded.pages
+            for text in self._splitter.split_text(page.text)
         ]
         vectors = self._embedder.embed_document([text for _, text in pieces])
 
+        # Same name, new content = new version: replace the old one.
+        self._documents.delete_by_file_name(file_name)
         document_id = self._documents.add(NewDocument(title, file_name, content_hash))
         self._chunks.add_chunks(
             document_id,

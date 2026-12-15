@@ -11,7 +11,7 @@ def main() -> None:
     try:
         for pdf in sorted(PAPERS_DIR.glob("*.pdf")):
             with pool.connection() as conn:
-                result = build_ingestion_service(conn).ingest_pdf(pdf.name, pdf.read_bytes())
+                result = build_ingestion_service(conn).ingest(pdf.name, pdf.read_bytes())
             status = "skipped (unchanged)" if result.skipped else f"{result.chunk_count} chunks"
             print(f"{pdf.name}: {status}")
     finally:
