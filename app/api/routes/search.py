@@ -8,7 +8,6 @@ router = APIRouter(prefix="/search", tags=["search"])
 
 @router.post("", response_model=SearchResponse)
 def search(request: SearchRequest, service: SearchServiceDep) -> SearchResponse:
-    def search(request: SearchRequest, service: SearchServiceDep) -> SearchResponse:
     filters = (
         SearchFilters(document_ids=tuple(request.document_ids))
         if request.document_ids
