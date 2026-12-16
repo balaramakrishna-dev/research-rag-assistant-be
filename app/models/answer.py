@@ -41,3 +41,10 @@ class Answer:
     text: str
     answered: bool
     sources: list[Passage]
+
+
+@dataclass(frozen=True, slots=True)
+class AnswerDelta:
+    """The next piece of an answer that is still being written."""
+
+    text: str

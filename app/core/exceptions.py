@@ -51,3 +51,9 @@ class LanguageModelError(ServiceUnavailableError):
     """Raised when the language model fails or returns no text."""
 
     public_message = "The language model is unavailable. Try again later."
+
+
+class LanguageModelLimitError(LanguageModelError):
+    """Raised when the language model provider's usage limit is reached."""
+
+    public_message = "The language model's usage limit has been reached. Try again later."

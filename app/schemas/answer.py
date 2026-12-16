@@ -36,3 +36,15 @@ class AnswerResponse(BaseModel):
     answer: str
     answered: bool = Field(description="False when the documents do not contain an answer.")
     sources: list[AnswerSource]
+
+
+class AnswerStreamDelta(BaseModel):
+    """Data of a ``delta`` event: the next piece of the answer."""
+
+    text: str
+
+
+class AnswerStreamError(BaseModel):
+    """Data of an ``error`` event: why the answer could not be finished."""
+
+    detail: str

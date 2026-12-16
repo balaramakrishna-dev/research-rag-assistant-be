@@ -1,12 +1,17 @@
-"""Answer generation endpoint."""
+"""Answer generation endpoints."""
 
 import logging
+from collections.abc import AsyncIterator
 
 from fastapi import APIRouter
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 
 from app.api.deps import AnswerServiceDep
-from app.models import SearchFilters
-from app.schemas import AnswerRequest, AnswerResponse, AnswerSource
+from app.core.exceptions import ServiceUnavailableError
+from app.models import Answer, AnswerDelta, Passage, SearchFilters
+from app.schemas import AnswerRequest, AnswerResponse, AnswerSource, AnswerStreamDelta, AnswerStreamError
+from app.services import AnswerService
 
 logger = logging.getLogger(__name__)
 
@@ -14,7 +19,7 @@ router = APIRouter(prefix="/answers", tags=["answers"])
 
 
 @router.post("", response_model=AnswerResponse)
-def create_answer(request: AnswerRequest, service: AnswerServiceDep) -> AnswerResponse:
+async def create_answer(request: AnswerRequest, service: AnswerServiceDep) -> AnswerResponse:
     """Answer a question from the stored documents, with citations.
 
     Citations such as `[S1]` in the answer match `source_id` in `sources`. If the
@@ -22,11 +27,73 @@ def create_answer(request: AnswerRequest, service: AnswerServiceDep) -> AnswerRe
 
     Returns 503 if the language model or another required service is unavailable.
     """
-    filters = SearchFilters(document_ids=tuple(request.document_ids)) if request.document_ids else None
     logger.info("Answer requested, question=%r, document_ids=%s", request.question, request.document_ids)
-    answer = service.answer(request.question, filters=filters)
+    answer = await service.answer(request.question, _to_filters(request))
+    return _to_response(request.question, answer)
+
+
+@router.post(
+    "/stream",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events"}},
+)
+async def stream_answer(request: AnswerRequest, service: AnswerServiceDep) -> StreamingResponse:
+    """Answer a question, sending the text while it is being written.
+
+    The response is a stream of server-sent events, each with JSON data:
+
+    - `delta`: the next piece of the answer, in `text`.
+    - `done`: the last event, with the same fields as `POST /answers`. Its `answer`
+      is the final text, so show it in place of the pieces.
+    - `error`: sent instead of `done` if the language model fails, with the reason
+      in `detail`.
+
+    Returns 503 if search is unavailable.
+    """
+    logger.info("Streamed answer requested, question=%r, document_ids=%s", request.question, request.document_ids)
+    passages = await service.find_passages(request.question, _to_filters(request))
+    return StreamingResponse(
+        _event_stream(service, request.question, passages),
+        media_type="text/event-stream",
+        # Stop browsers caching the stream and nginx holding it back until it ends.
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+async def _event_stream(service: AnswerService, question: str, passages: list[Passage]) -> AsyncIterator[str]:
+    """Yield an answer as server-sent events.
+
+    The 200 status has already been sent, so failures are reported as an event.
+    """
+    try:
+        async for item in service.stream(question, passages):
+            match item:
+                case AnswerDelta(text=text):
+                    yield _event("delta", AnswerStreamDelta(text=text))
+                case Answer():
+                    yield _event("done", _to_response(question, item))
+    except ServiceUnavailableError as exc:
+        logger.error("Streamed answer failed: %s: %s", type(exc).__name__, exc)
+        yield _event("error", AnswerStreamError(detail=exc.public_message))
+    except Exception:
+        logger.exception("Streamed answer failed unexpectedly")
+        yield _event("error", AnswerStreamError(detail="Internal server error"))
+
+
+def _event(name: str, data: BaseModel) -> str:
+    """Format one server-sent event."""
+    return f"event: {name}\ndata: {data.model_dump_json()}\n\n"
+
+
+def _to_filters(request: AnswerRequest) -> SearchFilters | None:
+    """Return the request's document filter, if it has one."""
+    return SearchFilters(document_ids=tuple(request.document_ids)) if request.document_ids else None
+
+
+def _to_response(question: str, answer: Answer) -> AnswerResponse:
+    """Convert an answer to its API schema."""
     return AnswerResponse(
-        question=request.question,
+        question=question,
         answer=answer.text,
         answered=answer.answered,
         sources=[

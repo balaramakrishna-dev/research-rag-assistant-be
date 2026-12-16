@@ -94,6 +94,7 @@ def get_language_model() -> LanguageModel:
             base_url=settings.ollama_base_url,
             temperature=0,
             num_ctx=8192,
+            keep_alive="30m",  # Loading the model again can take over a minute on a CPU.
             client_kwargs={"timeout": settings.llm_timeout_seconds},
         )
     )
@@ -184,7 +185,13 @@ def get_answer_service(
     llm: LanguageModelDep,
 ) -> AnswerService:
     """Return an answer service for the current request."""
-    return AnswerService(search, open_chunks, llm)
+    return AnswerService(
+        search,
+        open_chunks,
+        llm,
+        hit_limit=settings.answer_hit_limit,
+        neighbors=settings.answer_neighbors,
+    )
 
 AnswerServiceDep = Annotated[AnswerService, Depends(get_answer_service)]
 

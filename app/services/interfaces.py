@@ -4,6 +4,7 @@ Any class with matching methods satisfies a Protocol without inheriting from it,
 so implementations can be swapped in ``app.api.deps`` or faked in tests.
 """
 
+from collections.abc import AsyncIterator
 from typing import Protocol
 
 from app.models import ChunkHit, LoadedDocument
@@ -40,8 +41,11 @@ class QueryRewriter(Protocol):
 class LanguageModel(Protocol):
     """Generates text from instructions and a prompt."""
 
-    def generate(self, instructions: str, prompt: str) -> str:
+    async def generate(self, instructions: str, prompt: str) -> str:
         """Return the model's reply, or raise LanguageModelError if it fails."""
+
+    def stream(self, instructions: str, prompt: str) -> AsyncIterator[str]:
+        """Yield the reply piece by piece, or raise LanguageModelError if it fails."""
 
 
 class TextSplitter(Protocol):

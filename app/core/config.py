@@ -2,7 +2,7 @@
 
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     llm_provider: Literal["ollama", "gemini"] = "ollama"
     llm_timeout_seconds: float = 120.0
+    answer_hit_limit: int = Field(default=5, ge=1, le=20)
+    answer_neighbors: int = Field(default=1, ge=0, le=5)
     llm_model: str = "mistral"
     query_rewrite_timeout_seconds: float = 60.0
     gemini_api_key: str | None = None
