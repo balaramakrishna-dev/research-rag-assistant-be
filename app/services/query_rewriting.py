@@ -1,6 +1,7 @@
 """Query rewriting with a local LLM."""
 
 import logging
+import time
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
@@ -51,6 +52,7 @@ class OllamaQueryRewriter:
             The rewritten query, or None if the model failed, returned unusable
             text or left the question unchanged.
         """
+        started = time.perf_counter()
         try:
             response = self._client.invoke([SystemMessage(_INSTRUCTIONS), HumanMessage(query)])
         except Exception as exc:
@@ -59,7 +61,9 @@ class OllamaQueryRewriter:
 
         rewritten = _clean(response.text)
         if not rewritten or len(rewritten) > _MAX_QUERY_CHARS or rewritten.lower() == query.strip().lower():
+            logger.info("Query rewrite was unusable or unchanged, using the original query")
             return None
+        logger.info("Query rewritten to %r in %.1fs", rewritten, time.perf_counter() - started)
         return rewritten
 
 

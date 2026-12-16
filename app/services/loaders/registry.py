@@ -1,12 +1,12 @@
 """Maps file extensions to document loaders."""
 
+import logging
 from pathlib import Path
 
+from app.core.exceptions import UnsupportedFileTypeError
 from app.services.interfaces import DocumentLoader
 
-
-class UnsupportedFileTypeError(ValueError):
-    """Raised when no loader is registered for a file's extension."""
+logger = logging.getLogger(__name__)
 
 
 class LoaderRegistry:
@@ -36,6 +36,8 @@ class LoaderRegistry:
         """
         ext = Path(file_name).suffix.lower()
         try:
-            return self._loaders[ext]
+            loader = self._loaders[ext]
         except KeyError:
             raise UnsupportedFileTypeError(f"Unsupported file type: {ext or 'none'}") from None
+        logger.debug("Using %s for %r", type(loader).__name__, file_name)
+        return loader

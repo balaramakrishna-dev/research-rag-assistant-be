@@ -1,16 +1,16 @@
 """API schemas for search."""
 
-from typing import Annotated
-
 from pydantic import BaseModel, Field
+
+from app.schemas.common import DocumentId, QueryText
 
 
 class SearchRequest(BaseModel):
     """A search query with optional limit, document filter and rewriting."""
 
-    query: str = Field(min_length=1, max_length=1000)
+    query: QueryText
     limit: int = Field(default=5, ge=1, le=50)
-    document_ids: list[Annotated[int, Field(ge=1)]] | None = Field(
+    document_ids: list[DocumentId] | None = Field(
         default=None,
         examples=[None],
         description="Optional. Omit, null or [] to search all documents.",

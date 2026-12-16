@@ -1,9 +1,12 @@
 """Section-aware text chunking."""
 
+import logging
 import re
 
 from app.models import Page, TextPiece
 from app.services.interfaces import TextSplitter
+
+logger = logging.getLogger(__name__)
 
 _NAMED = r"abstract|introduction|related work|background|methods?|methodology|experiments?|results|discussion|conclusions?|references|acknowledg(e)?ments?|appendix"
 # Case-sensitive on purpose: "1 cm spacing" and "18 MeV, the..." are prose, not headings.
@@ -74,6 +77,8 @@ class SectionSplitter:
                     buffer.append(line)
             pieces += self._flush(page.page_number, section, buffer)
 
+        sections = {piece.section for piece in pieces if piece.section}
+        logger.info("Split %d pages into %d chunks across %d sections", len(pages), len(pieces), len(sections))
         return pieces
 
     def _flush(self, page_number: int, section: str | None, lines: list[str]) -> list[TextPiece]:

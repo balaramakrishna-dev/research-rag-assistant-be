@@ -13,7 +13,8 @@ from typing import Literal
 from pydantic import BaseModel, Field, TypeAdapter
 
 from app.api.deps import get_embedder, get_query_rewriter, get_reranker, get_search_service
-from app.db.session import pool
+from app.core.logging import configure_logging
+from app.db.session import open_pool, pool
 from app.repositories import ChunkRepository, DocumentRepository
 from app.services.evaluation import first_relevant_rank, summarize_ranks
 
@@ -54,10 +55,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Measure search quality on labelled questions.")
     parser.add_argument("--rewrite", action="store_true", help="also search with LLM-rewritten queries")
     args = parser.parse_args()
+    configure_logging("WARNING")  # The report below is the output; a log line per search would hide it.
 
     questions = TypeAdapter(list[EvalQuestion]).validate_json(QUESTIONS_FILE.read_bytes())
 
-    pool.open(wait=True)
+    open_pool()
     try:
         with pool.connection() as conn:
             chunks = ChunkRepository(conn)

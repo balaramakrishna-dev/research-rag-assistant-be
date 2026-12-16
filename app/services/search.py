@@ -1,10 +1,14 @@
 """Hybrid search: vector and keyword search, fused and reranked."""
 
+import logging
+import time
 from dataclasses import replace
 
 from app.models import ChunkHit, SearchFilters, SearchResult
 from app.repositories import ChunkRepository
 from app.services.interfaces import Embedder, QueryRewriter, Reranker
+
+logger = logging.getLogger(__name__)
 
 RRF_K = 60
 
@@ -28,6 +32,7 @@ def reciprocal_rank_fusion(*ranked_lists: list[ChunkHit], k: int = RRF_K) -> lis
         for rank, hit in enumerate(ranked, start=1):
             scores[hit.chunk_id] = scores.get(hit.chunk_id, 0.0) + 1.0 / (k + rank)
             hits.setdefault(hit.chunk_id, hit)
+    logger.debug("Fused %d lists into %d unique hits", len(ranked_lists), len(hits))
     ordered = sorted(scores, key=scores.__getitem__, reverse=True)
     return [replace(hits[cid], score=scores[cid]) for cid in ordered]
 
@@ -73,6 +78,7 @@ class HybridSearchService:
         Returns:
             Reranked hits, best first, and the rewritten query if one was used.
         """
+        started = time.perf_counter()
         rewritten = self._rewriter.rewrite(query) if rewrite else None
         queries = [query, rewritten] if rewritten else [query]
 
@@ -82,4 +88,6 @@ class HybridSearchService:
             ranked_lists.append(self._repo.keyword_search(text, candidates, filters))
 
         fused = reciprocal_rank_fusion(*ranked_lists)[:candidates]
-        return SearchResult(self._reranker.rerank(query, fused, limit), rewritten)
+        hits = self._reranker.rerank(query, fused, limit)
+        logger.info("Search found %d hits from %d candidates in %.1fs", len(hits), len(fused), time.perf_counter() - started)
+        return SearchResult(hits, rewritten)

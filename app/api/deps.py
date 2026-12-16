@@ -4,6 +4,7 @@ This is the only module that chooses concrete implementations. Other code depend
 on the Protocols in ``app.services.interfaces``.
 """
 
+import logging
 from functools import lru_cache
 from typing import Annotated
 
@@ -31,25 +32,31 @@ from app.services import (
 )
 from app.services.loaders import DocxLoader, HtmlLoader, LoaderRegistry, PdfLoader, TextLoader
 
+logger = logging.getLogger(__name__)
+
 
 @lru_cache
 def get_embedder() -> Embedder:
     """Return the shared embedding client."""
+    logger.info("Creating embedder, model=%s", settings.embedding_model)
     return OllamaEmbedder(
         model=settings.embedding_model,
         base_url=settings.ollama_base_url,
         dimension=settings.embedding_dimension,
+        timeout_seconds=settings.embedding_timeout_seconds,
     )
 
 @lru_cache
 def get_reranker() -> Reranker:
     """Return the shared reranker. The first call is slow because it loads the model."""
+    logger.info("Creating reranker, model=%s", settings.reranker_model)
     return CrossEncoderReranker(model=settings.reranker_model)
 
 
 @lru_cache
 def get_query_rewriter() -> QueryRewriter:
     """Return the shared query rewriter."""
+    logger.info("Creating query rewriter, model=%s", settings.llm_model)
     return OllamaQueryRewriter(
         model=settings.llm_model,
         base_url=settings.ollama_base_url,
@@ -66,6 +73,7 @@ def get_language_model() -> LanguageModel:
     if settings.llm_provider == "gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
 
+        logger.info("Creating language model, provider=gemini, model=%s", settings.gemini_model)
         return ChatLanguageModel(
             ChatGoogleGenerativeAI(
                 model=settings.gemini_model,
@@ -77,6 +85,7 @@ def get_language_model() -> LanguageModel:
 
     from langchain_ollama import ChatOllama
 
+    logger.info("Creating language model, provider=ollama, model=%s", settings.llm_model)
     return ChatLanguageModel(
         ChatOllama(
             model=settings.llm_model,
@@ -91,6 +100,7 @@ def get_language_model() -> LanguageModel:
 @lru_cache
 def get_text_splitter() -> TextSplitter:
     """Return the shared splitter, using the configured chunk size and overlap."""
+    logger.debug("Creating text splitter, size=%d, overlap=%d", settings.chunk_size, settings.chunk_overlap)
     return RecursiveCharacterTextSplitter(
         chunk_size=settings.chunk_size,
         chunk_overlap=settings.chunk_overlap,

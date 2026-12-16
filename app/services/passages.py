@@ -1,8 +1,11 @@
 """Merges neighbouring chunks into continuous passages for the LLM."""
 
+import logging
 from collections.abc import Sequence
 
 from app.models import ContextChunk, Passage
+
+logger = logging.getLogger(__name__)
 
 _MIN_OVERLAP = 20
 
@@ -26,6 +29,7 @@ def build_passages(chunks: Sequence[ContextChunk], ranked_ids: Sequence[int]) ->
 
     rank = {chunk_id: position for position, chunk_id in enumerate(ranked_ids)}
     groups.sort(key=lambda group: min(rank.get(chunk.chunk_id, len(rank)) for chunk in group))
+    logger.debug("Merged %d chunks into %d passages", len(chunks), len(groups))
     return [_to_passage(f"S{number}", group) for number, group in enumerate(groups, start=1)]
 
 

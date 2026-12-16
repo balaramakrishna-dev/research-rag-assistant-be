@@ -1,10 +1,14 @@
 """Search endpoint."""
 
+import logging
+
 from fastapi import APIRouter
 
 from app.api.deps import SearchServiceDep
 from app.models import SearchFilters
 from app.schemas import SearchHit, SearchRequest, SearchResponse
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -20,6 +24,10 @@ def search(request: SearchRequest, service: SearchServiceDep) -> SearchResponse:
         SearchFilters(document_ids=tuple(request.document_ids))
         if request.document_ids
         else None
+    )
+    logger.info(
+        "Search requested, query=%r, limit=%d, document_ids=%s, rewrite=%s",
+        request.query, request.limit, request.document_ids, request.rewrite,
     )
     result = service.search(
         request.query,

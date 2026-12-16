@@ -1,8 +1,13 @@
 """Reranking with a cross-encoder model."""
 
+import logging
+import time
 from dataclasses import replace
 
+from app.core.exceptions import RerankerError
 from app.models import ChunkHit
+
+logger = logging.getLogger(__name__)
 
 
 class CrossEncoderReranker:
@@ -17,11 +22,19 @@ class CrossEncoderReranker:
 
         Args:
             model: Hugging Face name of the cross-encoder.
+
+        Raises:
+            RerankerError: If the model cannot be downloaded or loaded.
         """
         # Imported here because it loads PyTorch, which takes several seconds.
         from sentence_transformers import CrossEncoder
 
-        self._model = CrossEncoder(model)
+        started = time.perf_counter()
+        try:
+            self._model = CrossEncoder(model)
+        except Exception as exc:
+            raise RerankerError(f"Could not load {model}: {exc}") from exc
+        logger.info("Loaded reranker model in %.1fs", time.perf_counter() - started)
 
     def rerank(self, query: str, hits: list[ChunkHit], limit: int) -> list[ChunkHit]:
         """Score hits against the query and keep the best ones.
@@ -33,10 +46,18 @@ class CrossEncoderReranker:
 
         Returns:
             Hits with their scores replaced by the model's, best first.
+
+        Raises:
+            RerankerError: If the model fails.
         """
         if not hits:
             return []
-        scores = self._model.predict([(query, hit.content) for hit in hits])
+        started = time.perf_counter()
+        try:
+            scores = self._model.predict([(query, hit.content) for hit in hits])
+        except Exception as exc:
+            raise RerankerError(f"{type(exc).__name__}: {exc}") from exc
         rescored = [replace(hit, score=float(s)) for hit, s in zip(hits, scores)]
         rescored.sort(key=lambda h: h.score, reverse=True)
+        logger.debug("Reranked %d hits in %.2fs, best score %.2f", len(hits), time.perf_counter() - started, rescored[0].score)
         return rescored[:limit]

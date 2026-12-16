@@ -1,15 +1,15 @@
 """API schemas for answers."""
 
-from typing import Annotated
-
 from pydantic import BaseModel, Field
+
+from app.schemas.common import DocumentId, QueryText
 
 
 class AnswerRequest(BaseModel):
     """A question with an optional document filter."""
 
-    question: str = Field(min_length=1, max_length=1000)
-    document_ids: list[Annotated[int, Field(ge=1)]] | None = Field(
+    question: QueryText
+    document_ids: list[DocumentId] | None = Field(
         default=None,
         examples=[None],
         description="Optional. Omit, null or [] to use all documents.",

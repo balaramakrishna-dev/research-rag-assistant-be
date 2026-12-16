@@ -1,8 +1,12 @@
 """Data access for the ``chunks`` table."""
 
+import logging
+
 from psycopg import Connection
 
 from app.models import ChunkHit, ContextChunk, NewChunk, SearchFilters
+
+logger = logging.getLogger(__name__)
 
 
 class ChunkRepository:
@@ -32,6 +36,7 @@ class ChunkRepository:
                     for c in chunks
                 ],
             )
+        logger.debug("Inserted %d chunks for document id=%d", len(chunks), document_id)
 
     def vector_search(self, query_embedding: list[float], limit: int, filters: SearchFilters | None = None) -> list[ChunkHit]:
         """Find the chunks closest in meaning to a query embedding.
@@ -54,6 +59,7 @@ class ChunkRepository:
             """,
             (query_embedding, *self._document_ids_params(filters), query_embedding, limit),
         ).fetchall()
+        logger.debug("Vector search returned %d hits", len(rows))
         return [ChunkHit(*row) for row in rows]
 
     def keyword_search(self, query: str, limit: int, filters: SearchFilters | None = None) -> list[ChunkHit]:
@@ -81,6 +87,7 @@ class ChunkRepository:
             """,
             (query, *self._document_ids_params(filters), limit),
         ).fetchall()
+        logger.debug("Keyword search returned %d hits", len(rows))
         return [ChunkHit(*row) for row in rows]
 
     def get_with_neighbors(self, chunk_ids: list[int], window: int) -> list[ContextChunk]:
@@ -107,11 +114,14 @@ class ChunkRepository:
             """,
             (window, window, chunk_ids),
         ).fetchall()
+        logger.debug("Expanded %d hits to %d chunks", len(chunk_ids), len(rows))
         return [ContextChunk(*row) for row in rows]
 
     def list_sections(self) -> set[tuple[int, str | None]]:
         """Return every distinct (document ID, section) pair that has chunks."""
-        return set(self._conn.execute("SELECT DISTINCT document_id, section FROM chunks").fetchall())
+        sections = set(self._conn.execute("SELECT DISTINCT document_id, section FROM chunks").fetchall())
+        logger.debug("Listed %d sections", len(sections))
+        return sections
 
     @staticmethod
     def _document_ids_params(filters: SearchFilters | None,) -> tuple[list[int] | None, list[int] | None]:

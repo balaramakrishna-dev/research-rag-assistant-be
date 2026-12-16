@@ -1,18 +1,18 @@
 """Document ingestion: load, split, embed and store."""
 
 import hashlib
-from dataclasses import dataclass
+import logging
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from app.models import NewChunk, NewDocument
+from app.core.exceptions import DocumentError, EmptyDocumentError, InvalidDocumentError
+from app.models import LoadedDocument, NewChunk, NewDocument
 from app.repositories import ChunkRepository, DocumentRepository
 from app.services.chunking import SectionSplitter
-from app.services.interfaces import Embedder
+from app.services.interfaces import DocumentLoader, Embedder
 from app.services.loaders import LoaderRegistry
 
-
-class EmptyDocumentError(ValueError):
-    """Raised when a file has no extractable text, such as a scanned PDF."""
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,17 +73,21 @@ class IngestionService:
 
         Raises:
             UnsupportedFileTypeError: If no loader handles the file extension.
+            InvalidDocumentError: If the file is corrupt or password-protected.
             EmptyDocumentError: If the file has no extractable text.
+            EmbeddingError: If the embedding service fails.
         """
+        logger.info("Ingesting %r, size=%d bytes", file_name, len(data))
         # Resolve the loader first: unsupported files fail before any DB work.
         loader = self._loaders.for_file(file_name)
 
         content_hash = hashlib.sha256(data).hexdigest()
         existing_id = self._documents.find_id_by_hash(content_hash)
         if existing_id is not None:
+            logger.info("Skipped %r, identical to stored document id=%d", file_name, existing_id)
             return IngestionResult(existing_id, 0, skipped=True)
 
-        loaded = loader.load(data)
+        loaded = _load(loader, file_name, data)
         title = loaded.title or Path(file_name).stem
 
         pieces = self._splitter.split(loaded.pages)
@@ -109,4 +113,23 @@ class IngestionService:
         self._documents.delete_by_file_name(file_name)
         document_id = self._documents.add(NewDocument(title, file_name, content_hash))
         self._chunks.add_chunks(document_id, chunks)
+        logger.info("Stored %r as document id=%d with %d chunks", file_name, document_id, len(pieces))
         return IngestionResult(document_id, len(pieces), skipped=False)
+
+
+def _load(loader: DocumentLoader, file_name: str, data: bytes) -> LoadedDocument:
+    """Load a file, reporting any parser failure as an invalid document.
+
+    NUL characters, which some PDFs contain, are removed because PostgreSQL cannot
+    store them.
+    """
+    try:
+        loaded = loader.load(data)
+    except DocumentError:
+        raise
+    except Exception as exc:
+        raise InvalidDocumentError(f"Could not read {file_name}. The file may be corrupt") from exc
+    return LoadedDocument(
+        title=loaded.title.replace("\x00", "") if loaded.title else None,
+        pages=[replace(page, text=page.text.replace("\x00", "")) for page in loaded.pages],
+    )

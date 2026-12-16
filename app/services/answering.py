@@ -61,6 +61,7 @@ class AnswerService:
         """
         hits = self._search.search(question, limit=hit_limit, filters=filters).hits
         if not hits:
+            logger.info("No passages found, so the language model was not called")
             return Answer(NOT_FOUND_TEXT, answered=False, sources=[])
 
         ranked_ids = [hit.chunk_id for hit in hits]
@@ -68,11 +69,13 @@ class AnswerService:
 
         reply = self._llm.generate(_INSTRUCTIONS, _build_prompt(question, passages))
         if _NOT_FOUND in reply:
+            logger.info("The language model found no answer in %d passages", len(passages))
             return Answer(NOT_FOUND_TEXT, answered=False, sources=[])
 
         text, sources = _resolve_citations(reply, passages)
         if not sources:
             logger.warning("The generated answer cites no sources")
+        logger.info("Answer cites %d of %d passages", len(sources), len(passages))
         return Answer(text, answered=True, sources=sources)
 
 
@@ -98,6 +101,8 @@ def _resolve_citations(reply: str, passages: list[Passage]) -> tuple[str, list[P
     def keep_known(match: re.Match[str]) -> str:
         known = [source_id for source_id in re.findall(r"S\d+", match[1]) if source_id in by_id]
         cited.update(known)
+        if not known:
+            logger.warning("Removed a citation of unknown sources: %s", match[1])
         return f" [{', '.join(known)}]" if known else ""
 
     text = _CITATION.sub(keep_known, reply).strip()

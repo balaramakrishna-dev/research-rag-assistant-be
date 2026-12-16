@@ -1,7 +1,10 @@
 """Retrieval metrics: how highly search ranks the sections that answer a question."""
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +39,7 @@ def summarize_ranks(ranks: Sequence[int | None], cutoffs: Sequence[int] = (1, 3,
     if not ranks:
         raise ValueError("Cannot summarize an empty list of ranks")
     total = len(ranks)
+    logger.debug("Summarizing ranks for %d questions", total)
     return RetrievalMetrics(
         question_count=total,
         hit_rates={k: sum(r is not None and r <= k for r in ranks) / total for k in cutoffs},

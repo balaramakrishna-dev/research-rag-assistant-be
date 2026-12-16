@@ -1,11 +1,14 @@
 """Language model adapter for any LangChain chat model."""
 
+import logging
+import time
+
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from app.core.exceptions import LanguageModelError
 
-class LanguageModelError(RuntimeError):
-    """Raised when the language model fails or returns no text."""
+logger = logging.getLogger(__name__)
 
 
 class ChatLanguageModel:
@@ -25,10 +28,13 @@ class ChatLanguageModel:
         Raises:
             LanguageModelError: If the request fails or the reply has no text.
         """
+        logger.debug("Calling the language model, prompt=%d characters", len(prompt))
+        started = time.perf_counter()
         try:
             text = self._client.invoke([SystemMessage(instructions), HumanMessage(prompt)]).text.strip()
         except Exception as exc:
             raise LanguageModelError(f"{type(exc).__name__}: {exc}") from exc
         if not text:
             raise LanguageModelError("The model returned an empty reply")
+        logger.info("Language model replied in %.1fs with %d characters", time.perf_counter() - started, len(text))
         return text
