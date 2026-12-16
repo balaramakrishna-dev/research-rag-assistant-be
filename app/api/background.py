@@ -35,8 +35,10 @@ def run_ingestion_job(job_id: UUID, file_name: str, data: bytes) -> None:
     logger.info("Ingestion job %s started for %r", job_id, file_name)
     try:
         with pool.connection() as conn:
+            jobs = IngestionJobRepository(conn)
+            jobs.lock(job_id)
             result = build_ingestion_service(conn).ingest(file_name, data)
-            IngestionJobRepository(conn).mark_completed(
+            jobs.mark_completed(
                 job_id, result.document_id, result.chunk_count, result.skipped
             )
     except Exception as exc:
@@ -48,15 +50,15 @@ def run_ingestion_job(job_id: UUID, file_name: str, data: bytes) -> None:
 def fail_interrupted_jobs() -> None:
     """Mark jobs left unfinished by the previous run as failed.
 
-    Call once at startup. This assumes a single server process: with several, one
-    starting up would also fail jobs the others are still running.
+    Call once at startup. Jobs that another server process is still running are left
+    alone.
 
     Raises:
         UndefinedTable: If the database migrations have not been applied.
     """
     try:
         with pool.connection() as conn:
-            count = IngestionJobRepository(conn).fail_unfinished(
+            count = IngestionJobRepository(conn).fail_abandoned(
                 "The server restarted before processing finished. Upload the file again."
             )
     except UndefinedTable:

@@ -9,6 +9,8 @@ from app.models import IngestionJob
 
 logger = logging.getLogger(__name__)
 
+_LOCK_KEY = "hashtextextended('ingestion_job:' || {id}::text, 0)"
+
 
 class IngestionJobRepository:
     """Records the progress and outcome of uploads."""
@@ -39,12 +41,22 @@ class IngestionJobRepository:
         logger.debug("Looked up ingestion job %s, found=%s", job_id, row is not None)
         return IngestionJob(*row) if row else None
 
+    def lock(self, job_id: UUID) -> None:
+        """Mark a job as being worked on until the current transaction ends.
+
+        PostgreSQL releases the lock if the process dies, which is how
+        ``fail_abandoned`` tells abandoned jobs from running ones.
+        """
+        self._conn.execute(f"SELECT pg_advisory_xact_lock({_LOCK_KEY.format(id='%s')})", (job_id,))
+        logger.debug("Locked ingestion job %s", job_id)
+
     def mark_completed(self, job_id: UUID, document_id: int, chunk_count: int, skipped: bool) -> None:
         """Record that a file was stored, or skipped because it already was."""
         self._conn.execute(
             """
             UPDATE ingestion_jobs
-            SET status = 'completed', document_id = %s, chunk_count = %s, skipped = %s, finished_at = now()
+            SET status = 'completed', document_id = %s, chunk_count = %s, skipped = %s, error = NULL,
+                finished_at = now()
             WHERE id = %s
             """,
             (document_id, chunk_count, skipped, job_id),
@@ -59,11 +71,20 @@ class IngestionJobRepository:
         )
         logger.debug("Ingestion job %s failed", job_id)
 
-    def fail_unfinished(self, error: str) -> int:
-        """Mark every job still processing as failed and return how many there were."""
+    def fail_abandoned(self, error: str) -> int:
+        """Mark processing jobs that no process is working on as failed, and return how many there were."""
         count = self._conn.execute(
-            "UPDATE ingestion_jobs SET status = 'failed', error = %s, finished_at = now() WHERE status = 'processing'",
+            f"""
+            UPDATE ingestion_jobs
+            SET status = 'failed', error = %s, finished_at = now()
+            WHERE status = 'processing'
+              AND id IN (
+                  SELECT id
+                  FROM (SELECT id FROM ingestion_jobs WHERE status = 'processing' OFFSET 0) AS unfinished
+                  WHERE pg_try_advisory_xact_lock({_LOCK_KEY.format(id='id')})
+              )
+            """,
             (error,),
         ).rowcount
-        logger.debug("Marked %d unfinished ingestion jobs as failed", count)
+        logger.debug("Marked %d abandoned ingestion jobs as failed", count)
         return count
