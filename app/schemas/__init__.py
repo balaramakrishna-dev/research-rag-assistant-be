@@ -1,7 +1,7 @@
 """Request and response schemas for the HTTP API."""
 
 from app.schemas.answer import AnswerRequest, AnswerResponse, AnswerSource
-from app.schemas.document import UploadAccepted
+from app.schemas.document import UploadAccepted, UploadStatus
 from app.schemas.search import SearchHit, SearchRequest, SearchResponse
 
 __all__ = [
@@ -12,4 +12,5 @@ __all__ = [
     "SearchRequest",
     "SearchResponse",
     "UploadAccepted",
+    "UploadStatus",
 ]

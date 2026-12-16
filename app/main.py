@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.background import fail_interrupted_jobs
 from app.api.errors import register_exception_handlers
 from app.api.router import api_router
 from app.core.config import settings
@@ -21,6 +22,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("Starting up, llm_provider=%s, log_level=%s", settings.llm_provider, settings.log_level)
     open_pool()
     try:
+        fail_interrupted_jobs()
         yield
     finally:
         pool.close()
