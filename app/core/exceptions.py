@@ -9,6 +9,10 @@ class AppError(Exception):
     """Base class for every error the application raises on purpose."""
 
 
+class NotFoundError(AppError):
+    """Raised when something requested by ID does not exist. The message is safe to show to users."""
+
+
 class DocumentError(AppError):
     """Raised when a file cannot be ingested. The message is safe to show to users."""
 

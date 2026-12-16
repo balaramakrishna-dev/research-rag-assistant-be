@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     embedding_dimension: int = 768
     embedding_timeout_seconds: float = 120.0
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    conversation_history_turns: int = Field(default=2, ge=0, le=10)
     max_upload_bytes: int = 20 * 1024 * 1024
 
     model_config = SettingsConfigDict(env_file=".env")

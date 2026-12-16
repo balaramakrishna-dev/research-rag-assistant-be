@@ -2,16 +2,18 @@
 
 import logging
 from collections.abc import AsyncIterator
+from uuid import UUID
 
 from fastapi import APIRouter
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from app.api.deps import AnswerServiceDep
+from app.api.deps import AnswerServiceDep, ConversationServiceDep
 from app.core.exceptions import ServiceUnavailableError
-from app.models import Answer, AnswerDelta, Passage, SearchFilters
+from app.models import Answer, AnswerDelta, Conversation, Passage, SearchFilters
 from app.schemas import AnswerRequest, AnswerResponse, AnswerSource, AnswerStreamDelta, AnswerStreamError
-from app.services import AnswerService
+from app.services import AnswerService, ConversationService
 
 logger = logging.getLogger(__name__)
 
@@ -19,17 +21,25 @@ router = APIRouter(prefix="/answers", tags=["answers"])
 
 
 @router.post("", response_model=AnswerResponse)
-async def create_answer(request: AnswerRequest, service: AnswerServiceDep) -> AnswerResponse:
+async def create_answer(
+    request: AnswerRequest, service: AnswerServiceDep, conversations: ConversationServiceDep
+) -> AnswerResponse:
     """Answer a question from the stored documents, with citations.
 
     Citations such as `[S1]` in the answer match `source_id` in `sources`. If the
     documents do not contain an answer, `answered` is false and `sources` is empty.
 
-    Returns 503 if the language model or another required service is unavailable.
+    To ask a follow-up, send the returned `conversation_id` with the next question.
+    `document_ids` is not remembered, so send it each time.
+
+    Returns 404 if the conversation does not exist, and 503 if the language model or
+    another required service is unavailable.
     """
     logger.info("Answer requested, question=%r, document_ids=%s", request.question, request.document_ids)
-    answer = await service.answer(request.question, _to_filters(request))
-    return _to_response(request.question, answer)
+    conversation = await run_in_threadpool(conversations.start_or_resume, request.conversation_id)
+    answer = await service.answer(request.question, _to_filters(request), conversation.turns)
+    saved_id = await run_in_threadpool(conversations.save_answer, conversation, request.question, answer)
+    return _to_response(request.question, answer, saved_id)
 
 
 @router.post(
@@ -37,7 +47,9 @@ async def create_answer(request: AnswerRequest, service: AnswerServiceDep) -> An
     response_class=StreamingResponse,
     responses={200: {"content": {"text/event-stream": {}}, "description": "Server-sent events"}},
 )
-async def stream_answer(request: AnswerRequest, service: AnswerServiceDep) -> StreamingResponse:
+async def stream_answer(
+    request: AnswerRequest, service: AnswerServiceDep, conversations: ConversationServiceDep
+) -> StreamingResponse:
     """Answer a question, sending the text while it is being written.
 
     The response is a stream of server-sent events, each with JSON data:
@@ -48,30 +60,41 @@ async def stream_answer(request: AnswerRequest, service: AnswerServiceDep) -> St
     - `error`: sent instead of `done` if the language model fails, with the reason
       in `detail`.
 
-    Returns 503 if search is unavailable.
+    Follow-ups work as in `POST /answers`. An answer is saved to its conversation only
+    if it finishes.
+
+    Returns 404 if the conversation does not exist, and 503 if search is unavailable.
     """
     logger.info("Streamed answer requested, question=%r, document_ids=%s", request.question, request.document_ids)
-    passages = await service.find_passages(request.question, _to_filters(request))
+    conversation = await run_in_threadpool(conversations.start_or_resume, request.conversation_id)
+    passages = await service.find_passages(request.question, _to_filters(request), conversation.turns)
     return StreamingResponse(
-        _event_stream(service, request.question, passages),
+        _event_stream(service, conversations, conversation, request.question, passages),
         media_type="text/event-stream",
         # Stop browsers caching the stream and nginx holding it back until it ends.
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 
-async def _event_stream(service: AnswerService, question: str, passages: list[Passage]) -> AsyncIterator[str]:
-    """Yield an answer as server-sent events.
+async def _event_stream(
+    service: AnswerService,
+    conversations: ConversationService,
+    conversation: Conversation,
+    question: str,
+    passages: list[Passage],
+) -> AsyncIterator[str]:
+    """Yield an answer as server-sent events and save it once it is complete.
 
     The 200 status has already been sent, so failures are reported as an event.
     """
     try:
-        async for item in service.stream(question, passages):
+        async for item in service.stream(question, passages, conversation.turns):
             match item:
                 case AnswerDelta(text=text):
                     yield _event("delta", AnswerStreamDelta(text=text))
                 case Answer():
-                    yield _event("done", _to_response(question, item))
+                    saved_id = await run_in_threadpool(conversations.save_answer, conversation, question, item)
+                    yield _event("done", _to_response(question, item, saved_id))
     except ServiceUnavailableError as exc:
         logger.error("Streamed answer failed: %s: %s", type(exc).__name__, exc)
         yield _event("error", AnswerStreamError(detail=exc.public_message))
@@ -90,7 +113,7 @@ def _to_filters(request: AnswerRequest) -> SearchFilters | None:
     return SearchFilters(document_ids=tuple(request.document_ids)) if request.document_ids else None
 
 
-def _to_response(question: str, answer: Answer) -> AnswerResponse:
+def _to_response(question: str, answer: Answer, conversation_id: UUID | None) -> AnswerResponse:
     """Convert an answer to its API schema."""
     return AnswerResponse(
         question=question,
@@ -107,4 +130,5 @@ def _to_response(question: str, answer: Answer) -> AnswerResponse:
             )
             for s in answer.sources
         ],
+        conversation_id=conversation_id,
     )

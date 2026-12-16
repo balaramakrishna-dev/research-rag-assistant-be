@@ -16,10 +16,17 @@ from psycopg import Connection
 
 from app.core.config import settings
 from app.db.session import get_connection, pool
-from app.repositories import ChunkRepository, ChunkRepositoryFactory, DocumentRepository
+from app.repositories import (
+    ChunkRepository,
+    ChunkRepositoryFactory,
+    ConversationRepository,
+    ConversationRepositoryFactory,
+    DocumentRepository,
+)
 from app.services import (
     AnswerService,
     ChatLanguageModel,
+    ConversationService,
     CrossEncoderReranker,
     Embedder,
     HybridSearchService,
@@ -32,7 +39,7 @@ from app.services import (
     SectionSplitter,
     TextSplitter,
 )
-from app.services.loaders import DocxLoader, HtmlLoader, LoaderRegistry, PdfLoader, TextLoader
+from app.services.loaders import DocxLoader, HtmlLoader, LoaderRegistry, MarkdownLoader, PdfLoader, TextLoader
 
 logger = logging.getLogger(__name__)
 
@@ -113,12 +120,11 @@ def get_text_splitter() -> TextSplitter:
 @lru_cache
 def get_loader_registry() -> LoaderRegistry:
     """Return the registry that maps each supported file extension to its loader."""
-    text_loader = TextLoader()
     html_loader = HtmlLoader()
     return LoaderRegistry({
         ".pdf": PdfLoader(),
-        ".txt": text_loader,
-        ".md": text_loader,
+        ".txt": TextLoader(),
+        ".md": MarkdownLoader(),
         ".docx": DocxLoader(),
         ".html": html_loader,
         ".htm": html_loader,
@@ -194,5 +200,28 @@ def get_answer_service(
     )
 
 AnswerServiceDep = Annotated[AnswerService, Depends(get_answer_service)]
+
+
+@contextmanager
+def open_conversation_repository() -> Iterator[ConversationRepository]:
+    """Open a conversation repository on a pooled connection, returned when the block ends."""
+    with pool.connection() as conn:
+        yield ConversationRepository(conn)
+
+
+def get_conversation_repository_factory() -> ConversationRepositoryFactory:
+    """Return the function services use to open a conversation repository."""
+    return open_conversation_repository
+
+ConversationRepositoryFactoryDep = Annotated[
+    ConversationRepositoryFactory, Depends(get_conversation_repository_factory)
+]
+
+
+def get_conversation_service(open_conversations: ConversationRepositoryFactoryDep) -> ConversationService:
+    """Return a conversation service for the current request."""
+    return ConversationService(open_conversations, settings.conversation_history_turns)
+
+ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]
 
 LoaderRegistryDep = Annotated[LoaderRegistry, Depends(get_loader_registry)]

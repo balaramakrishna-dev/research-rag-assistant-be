@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg import OperationalError
 
-from app.core.exceptions import DocumentError, ServiceUnavailableError
+from app.core.exceptions import DocumentError, NotFoundError, ServiceUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 def register_exception_handlers(app: FastAPI) -> None:
     """Attach every exception handler to the application."""
     app.add_exception_handler(RequestValidationError, _handle_validation_error)
+    app.add_exception_handler(NotFoundError, _handle_not_found)
     app.add_exception_handler(DocumentError, _handle_document_error)
     app.add_exception_handler(ServiceUnavailableError, _handle_service_unavailable)
     app.add_exception_handler(OperationalError, _handle_database_unavailable)
@@ -39,6 +40,12 @@ def _handle_validation_error(request: Request, exc: RequestValidationError) -> J
     errors = [{"type": e["type"], "loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]
     logger.warning("Invalid request, path=%s, errors=%s", request.url.path, errors)
     return _error(status.HTTP_422_UNPROCESSABLE_CONTENT, errors)
+
+
+def _handle_not_found(request: Request, exc: NotFoundError) -> JSONResponse:
+    """Return 404 when a requested item does not exist."""
+    logger.warning("Not found, path=%s: %s", request.url.path, exc)
+    return _error(status.HTTP_404_NOT_FOUND, str(exc))
 
 
 def _handle_document_error(request: Request, exc: DocumentError) -> JSONResponse:

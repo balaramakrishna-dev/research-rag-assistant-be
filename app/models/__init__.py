@@ -2,6 +2,7 @@
 
 from app.models.answer import Answer, AnswerDelta, ContextChunk, Passage
 from app.models.chunk import ChunkHit, NewChunk, SearchFilters, SearchResult, TextPiece
+from app.models.conversation import Conversation, ConversationTurn, SourceReference
 from app.models.document import LoadedDocument, NewDocument, Page
 from app.models.ingestion_job import IngestionJob
 
@@ -10,6 +11,8 @@ __all__ = [
     "AnswerDelta",
     "ChunkHit",
     "ContextChunk",
+    "Conversation",
+    "ConversationTurn",
     "IngestionJob",
     "LoadedDocument",
     "NewChunk",
@@ -18,5 +21,6 @@ __all__ = [
     "Passage",
     "SearchFilters",
     "SearchResult",
+    "SourceReference",
     "TextPiece",
 ]

@@ -7,6 +7,7 @@ from app.schemas.answer import (
     AnswerStreamDelta,
     AnswerStreamError,
 )
+from app.schemas.conversation import ConversationResponse
 from app.schemas.document import UploadAccepted, UploadStatus
 from app.schemas.search import SearchHit, SearchRequest, SearchResponse
 
@@ -16,6 +17,7 @@ __all__ = [
     "AnswerSource",
     "AnswerStreamDelta",
     "AnswerStreamError",
+    "ConversationResponse",
     "SearchHit",
     "SearchRequest",
     "SearchResponse",

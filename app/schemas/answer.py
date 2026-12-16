@@ -1,12 +1,14 @@
 """API schemas for answers."""
 
-from pydantic import BaseModel, Field
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.common import DocumentId, QueryText
 
 
 class AnswerRequest(BaseModel):
-    """A question with an optional document filter."""
+    """A question with an optional document filter and conversation."""
 
     question: QueryText
     document_ids: list[DocumentId] | None = Field(
@@ -14,10 +16,17 @@ class AnswerRequest(BaseModel):
         examples=[None],
         description="Optional. Omit, null or [] to use all documents.",
     )
+    conversation_id: UUID | None = Field(
+        default=None,
+        examples=[None],
+        description="Send the ID from an earlier answer to ask a follow-up. Omit to start a new conversation.",
+    )
 
 
-class AnswerSource(BaseModel):
-    """A passage cited in the answer."""
+class SourceLocation(BaseModel):
+    """Where a cited passage came from."""
+
+    model_config = ConfigDict(from_attributes=True)
 
     source_id: str = Field(description="Matches the citations in the answer, such as S1.")
     document_id: int
@@ -25,7 +34,12 @@ class AnswerSource(BaseModel):
     section: str | None = Field(
         description="Heading the passage appears under, or null if it comes before the first heading.",
     )
-    pages: list[int]
+    pages: list[int] = Field(description="Always [1] for files without pages, such as Word and HTML.")
+
+
+class AnswerSource(SourceLocation):
+    """A passage cited in the answer."""
+
     content: str
 
 
@@ -36,6 +50,9 @@ class AnswerResponse(BaseModel):
     answer: str
     answered: bool = Field(description="False when the documents do not contain an answer.")
     sources: list[AnswerSource]
+    conversation_id: UUID | None = Field(
+        description="Send it with the next question to ask a follow-up. Null if the answer could not be saved.",
+    )
 
 
 class AnswerStreamDelta(BaseModel):
