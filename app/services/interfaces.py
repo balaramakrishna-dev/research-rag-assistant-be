@@ -37,6 +37,13 @@ class QueryRewriter(Protocol):
         """Return a rewritten query, or None if no usable rewrite is available."""
 
 
+class LanguageModel(Protocol):
+    """Generates text from instructions and a prompt."""
+
+    def generate(self, instructions: str, prompt: str) -> str:
+        """Return the model's reply, or raise LanguageModelError if it fails."""
+
+
 class TextSplitter(Protocol):
     """Splits text into smaller chunks."""
 

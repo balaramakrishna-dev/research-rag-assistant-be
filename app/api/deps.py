@@ -15,10 +15,13 @@ from app.core.config import settings
 from app.db.session import get_connection
 from app.repositories import ChunkRepository, DocumentRepository
 from app.services import (
+    AnswerService,
+    ChatLanguageModel,
     CrossEncoderReranker,
     Embedder,
     HybridSearchService,
     IngestionService,
+    LanguageModel,
     OllamaEmbedder,
     OllamaQueryRewriter,
     QueryRewriter,
@@ -51,6 +54,37 @@ def get_query_rewriter() -> QueryRewriter:
         model=settings.llm_model,
         base_url=settings.ollama_base_url,
         timeout_seconds=settings.query_rewrite_timeout_seconds,
+    )
+
+
+@lru_cache
+def get_language_model() -> LanguageModel:
+    """Return the shared language model for the configured provider.
+
+    With Gemini, questions and document passages are sent to Google.
+    """
+    if settings.llm_provider == "gemini":
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
+        return ChatLanguageModel(
+            ChatGoogleGenerativeAI(
+                model=settings.gemini_model,
+                google_api_key=settings.gemini_api_key,
+                timeout=settings.llm_timeout_seconds,
+                max_retries=2,
+            )
+        )
+
+    from langchain_ollama import ChatOllama
+
+    return ChatLanguageModel(
+        ChatOllama(
+            model=settings.llm_model,
+            base_url=settings.ollama_base_url,
+            temperature=0,
+            num_ctx=8192,
+            client_kwargs={"timeout": settings.llm_timeout_seconds},
+        )
     )
 
 
@@ -100,6 +134,7 @@ ConnDep = Annotated[Connection, Depends(get_connection)]
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
 RerankerDep = Annotated[Reranker, Depends(get_reranker)]
 QueryRewriterDep = Annotated[QueryRewriter, Depends(get_query_rewriter)]
+LanguageModelDep = Annotated[LanguageModel, Depends(get_language_model)]
 
 
 def get_chunk_repository(conn: ConnDep) -> ChunkRepository:
@@ -118,5 +153,12 @@ def get_search_service(
     return HybridSearchService(repo, embedder, reranker, rewriter)
 
 SearchServiceDep = Annotated[HybridSearchService, Depends(get_search_service)]
+
+
+def get_answer_service(search: SearchServiceDep, chunks: ChunkRepoDep, llm: LanguageModelDep) -> AnswerService:
+    """Return an answer service for the current request."""
+    return AnswerService(search, chunks, llm)
+
+AnswerServiceDep = Annotated[AnswerService, Depends(get_answer_service)]
 
 LoaderRegistryDep = Annotated[LoaderRegistry, Depends(get_loader_registry)]

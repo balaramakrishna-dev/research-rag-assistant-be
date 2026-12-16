@@ -2,7 +2,7 @@
 
 from psycopg import Connection
 
-from app.models import ChunkHit, NewChunk, SearchFilters
+from app.models import ChunkHit, ContextChunk, NewChunk, SearchFilters
 
 
 class ChunkRepository:
@@ -82,6 +82,32 @@ class ChunkRepository:
             (query, *self._document_ids_params(filters), limit),
         ).fetchall()
         return [ChunkHit(*row) for row in rows]
+
+    def get_with_neighbors(self, chunk_ids: list[int], window: int) -> list[ContextChunk]:
+        """Return chunks plus those just before and after them in the same section.
+
+        Args:
+            chunk_ids: IDs of the chunks to expand.
+            window: How many neighbours to include on each side.
+
+        Returns:
+            Distinct chunks ordered by document and chunk index.
+        """
+        rows = self._conn.execute(
+            """
+                SELECT DISTINCT c.id, c.document_id, d.file_name, c.chunk_index, c.page_number, c.section, c.content
+                FROM chunks AS hit
+                JOIN chunks AS c
+                  ON c.document_id = hit.document_id
+                 AND c.section IS NOT DISTINCT FROM hit.section
+                 AND c.chunk_index BETWEEN hit.chunk_index - %s AND hit.chunk_index + %s
+                JOIN documents AS d ON d.id = c.document_id
+                WHERE hit.id = ANY(%s)
+                ORDER BY c.document_id, c.chunk_index
+            """,
+            (window, window, chunk_ids),
+        ).fetchall()
+        return [ContextChunk(*row) for row in rows]
 
     def list_sections(self) -> set[tuple[int, str | None]]:
         """Return every distinct (document ID, section) pair that has chunks."""
