@@ -1,6 +1,6 @@
 """Internal domain models shared by repositories and services."""
 
-from app.models.answer import Answer, AnswerDelta, ContextChunk, Passage
+from app.models.answer import Answer, AnswerDelta, CitationWarning, ContextChunk, Passage
 from app.models.chunk import ChunkHit, NewChunk, SearchFilters, SearchResult, TextPiece
 from app.models.conversation import Conversation, ConversationTurn, SourceReference
 from app.models.document import LoadedDocument, NewDocument, Page
@@ -10,6 +10,7 @@ __all__ = [
     "Answer",
     "AnswerDelta",
     "ChunkHit",
+    "CitationWarning",
     "ContextChunk",
     "Conversation",
     "ConversationTurn",

@@ -9,6 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from app.models import Answer, AnswerDelta, ConversationTurn, Passage, SearchFilters
 from app.repositories import ChunkRepositoryFactory
 from app.services.citations import CitationFilter
+from app.services.claim_checking import check_claims
 from app.services.interfaces import LanguageModel
 from app.services.passages import build_passages
 from app.services.search import HybridSearchService
@@ -207,7 +208,10 @@ def _to_answer(reply: str, text: str, citations: CitationFilter) -> Answer:
     if not citations.sources:
         logger.warning("The generated answer cites no sources")
     logger.info("Answer cites %d passages", len(citations.sources))
-    return Answer(text.replace(_NOT_FOUND, _PART_NOT_FOUND_TEXT), answered=True, sources=citations.sources)
+    text = text.replace(_NOT_FOUND, _PART_NOT_FOUND_TEXT)
+    return Answer(
+        text, answered=True, sources=citations.sources, warnings=check_claims(text, citations.sources)
+    )
 
 
 def _to_search_query(question: str, history: Sequence[ConversationTurn]) -> str:

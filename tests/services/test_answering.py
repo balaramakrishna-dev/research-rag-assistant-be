@@ -146,3 +146,11 @@ async def test_language_model_is_not_called_without_passages() -> None:
 
     assert not answer.answered
     assert not llm.called
+
+
+@all_modes
+async def test_claim_that_does_not_match_its_source_is_flagged(mode: str) -> None:
+    answer = await get_answer("It is 30 MeV [S1].", mode)
+
+    assert answer.text == "It is 30 MeV [S1]."
+    assert [(w.source_ids, w.missing) for w in answer.warnings] == [(["S1"], ["30"])]

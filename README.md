@@ -26,6 +26,7 @@ This is a Retrieval-Augmented Generation (RAG) API built with **FastAPI**, **Pos
 
 - **Hybrid search:** combines vector search (meaning) with BM25 (exact words), then reranks the results with a cross-encoder.
 - **Answers with citations:** each `[S1]` in an answer links to a source with its file, section, pages and text. Citations of sources that don't exist are removed.
+- **Citation warnings:** a cited sentence is flagged if it has a number or name that its sources don't contain.
 - **Says when it doesn't know:** the model is told to use only the retrieved text, and the API returns `answered: false` when it finds no answer there.
 - **Streaming:** answers can be sent as they are written, using server-sent events.
 - **Conversation memory:** follow-ups such as "which material was used for it?" are understood from earlier questions.
@@ -288,9 +289,18 @@ Response from Mistral:
       "content": "The 18 MeV protons extracted from the cyclotron were\ndegraded to the relevant energy range using a stack of\naluminium foils. ..."
     }
   ],
+  "warnings": [],
   "conversation_id": "2b45df82-976a-4b26-b0b3-8b6a48e83ed2"
 }
 ```
+
+`warnings` lists cited sentences to double-check. For example, if the answer said 30 MeV and the source didn't:
+
+```json
+{"sentence": "The protons had an energy of 30 MeV.", "source_ids": ["S1"], "missing": ["30"]}
+```
+
+This is a quick text comparison of numbers and names. It can't detect reversed meanings, wrong ordinary words, or a wrong number that appears elsewhere in the source, such as in a table. So an empty list doesn't prove that the answer is correct.
 
 If the documents don't contain the answer, the response has `"answered": false`, an empty `sources` list and this text: `The documents do not contain an answer to this question.`
 
@@ -313,6 +323,7 @@ The answer understands that "it" means the energy degradation:
   "answer": "The material used for degrading the protons to lower energies was aluminium. [S1]",
   "answered": true,
   "sources": [ ... ],
+  "warnings": [],
   "conversation_id": "2b45df82-976a-4b26-b0b3-8b6a48e83ed2"
 }
 ```
@@ -331,7 +342,7 @@ data: {"text":" material"}
 ...
 
 event: done
-data: {"question":"Which material was used for it?","answer":"The material used ... was aluminium. [S1]","answered":true,"sources":[...],"conversation_id":"2b45df82-976a-4b26-b0b3-8b6a48e83ed2"}
+data: {"question":"Which material was used for it?","answer":"The material used ... was aluminium. [S1]","answered":true,"sources":[...],"warnings":[],"conversation_id":"2b45df82-976a-4b26-b0b3-8b6a48e83ed2"}
 ```
 
 The `done` event holds the final, checked answer. If the model fails partway, an `error` event is sent instead.
@@ -407,7 +418,7 @@ Results on 16 December 2026, without query rewriting:
 python -m pytest
 ```
 
-The tests use fakes, so they need no database, Ollama or `.env` file. They currently cover how model replies become answers: citations, partial answers, "no answer" replies and streaming. GitHub Actions runs them on every pull request and every push to `main`.
+The tests use fakes, so they need no database, Ollama or `.env` file. They currently cover how model replies become answers: citations, citation warnings, partial answers, "no answer" replies and streaming. GitHub Actions runs them on every pull request and every push to `main`.
 
 ## Project structure
 
@@ -471,11 +482,14 @@ Current limitations:
 - Scanned PDFs are not supported because there is no OCR.
 - PDF headings are found by pattern, so unusual ones can be missed.
 - Documents can't be listed or deleted through the API yet.
+- Citation warnings compare only numbers and names, not meaning.
+- Search returns at most 20 results, even if `limit` is higher.
+- Each upload holds a database connection while it is processed, so many uploads at once can use up the pool.
 
 Planned:
 
 - [ ] Tests for search, chunking and the API
-- [ ] Checking that each cited source supports the claim
+- [ ] Checking the meaning of cited claims, not only their numbers and names
 - [ ] Answer quality evaluation with RAGAS
 - [ ] HyDE and parent-child retrieval
 - [ ] Authentication, rate limiting and caching

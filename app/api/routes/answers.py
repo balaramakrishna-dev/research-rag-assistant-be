@@ -12,7 +12,14 @@ from pydantic import BaseModel
 from app.api.deps import AnswerServiceDep, ConversationServiceDep
 from app.core.exceptions import ServiceUnavailableError
 from app.models import Answer, AnswerDelta, Conversation, Passage, SearchFilters
-from app.schemas import AnswerRequest, AnswerResponse, AnswerSource, AnswerStreamDelta, AnswerStreamError
+from app.schemas import (
+    AnswerRequest,
+    AnswerResponse,
+    AnswerSource,
+    AnswerStreamDelta,
+    AnswerStreamError,
+    AnswerWarning,
+)
 from app.services import AnswerService, ConversationService
 
 logger = logging.getLogger(__name__)
@@ -28,6 +35,7 @@ async def create_answer(
 
     Citations such as `[S1]` in the answer match `source_id` in `sources`. If the
     documents do not contain an answer, `answered` is false and `sources` is empty.
+    `warnings` lists cited sentences with numbers or names that their sources lack.
 
     To ask a follow-up, send the returned `conversation_id` with the next question.
     `document_ids` is not remembered, so send it each time.
@@ -129,6 +137,9 @@ def _to_response(question: str, answer: Answer, conversation_id: UUID | None) ->
                 content=s.content,
             )
             for s in answer.sources
+        ],
+        warnings=[
+            AnswerWarning(sentence=w.sentence, source_ids=w.source_ids, missing=w.missing) for w in answer.warnings
         ],
         conversation_id=conversation_id,
     )

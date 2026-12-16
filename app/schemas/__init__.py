@@ -6,6 +6,7 @@ from app.schemas.answer import (
     AnswerSource,
     AnswerStreamDelta,
     AnswerStreamError,
+    AnswerWarning,
 )
 from app.schemas.conversation import ConversationResponse
 from app.schemas.document import UploadAccepted, UploadStatus
@@ -17,6 +18,7 @@ __all__ = [
     "AnswerSource",
     "AnswerStreamDelta",
     "AnswerStreamError",
+    "AnswerWarning",
     "ConversationResponse",
     "SearchHit",
     "SearchRequest",

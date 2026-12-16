@@ -43,6 +43,14 @@ class AnswerSource(SourceLocation):
     content: str
 
 
+class AnswerWarning(BaseModel):
+    """A cited sentence that may not match its sources."""
+
+    sentence: str
+    source_ids: list[str] = Field(description="The sources the sentence cites.")
+    missing: list[str] = Field(description="Numbers and names in the sentence that those sources do not contain.")
+
+
 class AnswerResponse(BaseModel):
     """The generated answer and its sources."""
 
@@ -50,6 +58,9 @@ class AnswerResponse(BaseModel):
     answer: str
     answered: bool = Field(description="False when the documents do not contain an answer.")
     sources: list[AnswerSource]
+    warnings: list[AnswerWarning] = Field(
+        description="Cited sentences to double-check. An empty list does not prove that the answer is correct.",
+    )
     conversation_id: UUID | None = Field(
         description="Send it with the next question to ask a follow-up. Null if the answer could not be saved.",
     )
