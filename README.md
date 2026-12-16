@@ -6,6 +6,9 @@ Ask questions about your own research papers and get answers with citations to t
 
 This is a Retrieval-Augmented Generation (RAG) API built with **FastAPI**, **PostgreSQL** (pgvector and BM25) and **Ollama**. With the default settings, documents, questions and answers are all processed on your own machine. Google Gemini can be used for answers instead.
 
+<img width="3020" height="1698" alt="research-rag-architecture" src="https://github.com/user-attachments/assets/cea08345-5246-45e0-b447-676c9a8c1151" />
+
+
 ## Contents
 
 - [Features](#features)
