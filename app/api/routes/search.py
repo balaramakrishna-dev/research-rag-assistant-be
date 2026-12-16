@@ -28,6 +28,7 @@ def search(request: SearchRequest, service: SearchServiceDep) -> SearchResponse:
                 chunk_id=h.chunk_id,
                 document_id=h.document_id,
                 page_number=h.page_number,
+                section=h.section,
                 content=h.content,
                 score=h.score,
             )

@@ -23,6 +23,9 @@ class SearchHit(BaseModel):
     chunk_id: int
     document_id: int
     page_number: int
+    section: str | None = Field(
+        description="Heading the chunk appears under, or null if it comes before the first heading.",
+    )
     content: str
     score: float
 

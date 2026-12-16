@@ -46,7 +46,7 @@ class ChunkRepository:
         """
         rows = self._conn.execute(
             """
-                SELECT id, document_id, page_number, content, 1 - (embedding <=> %s::vector) AS score
+                SELECT id, document_id, page_number, section, content, 1 - (embedding <=> %s::vector) AS score
                 FROM chunks
                 WHERE (%s::int[] IS NULL OR document_id = ANY(%s::int[]))
                 ORDER BY embedding <=> %s::vector
@@ -72,7 +72,7 @@ class ChunkRepository:
         """
         rows = self._conn.execute(
             """
-                SELECT id, document_id, page_number, content, paradedb.score(id) AS score
+                SELECT id, document_id, page_number, section, content, paradedb.score(id) AS score
                 FROM chunks
                 WHERE content ||| %s
                   AND (%s::int[] IS NULL OR document_id = ANY(%s::int[]))

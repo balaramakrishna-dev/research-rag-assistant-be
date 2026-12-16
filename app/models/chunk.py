@@ -7,12 +7,14 @@ class ChunkHit:
     """A chunk returned by a search.
 
     ``score`` is only comparable within one result list. Its scale depends on the
-    stage that set it: vector, BM25, rank fusion or reranker.
+    stage that set it: vector, BM25, rank fusion or reranker. ``section`` is None
+    when the chunk comes before the document's first heading.
     """
 
     chunk_id: int
     document_id: int
     page_number: int
+    section: str | None
     content: str
     score: float
 
