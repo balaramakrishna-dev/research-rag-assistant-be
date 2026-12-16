@@ -1,5 +1,7 @@
 # Research RAG Assistant (Backend)
 
+[![Tests](https://github.com/balaramakrishna-dev/research-rag-assistant-be/actions/workflows/tests.yml/badge.svg)](https://github.com/balaramakrishna-dev/research-rag-assistant-be/actions/workflows/tests.yml)
+
 Ask questions about your own research papers and get answers with citations to the file, section and page they came from.
 
 This is a Retrieval-Augmented Generation (RAG) API built with **FastAPI**, **PostgreSQL** (pgvector and BM25) and **Ollama**. With the default settings, documents, questions and answers are all processed on your own machine. Google Gemini can be used for answers instead.
