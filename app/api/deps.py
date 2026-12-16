@@ -1,29 +1,35 @@
+"""Composition root: builds services and exposes them as FastAPI dependencies.
+
+This is the only module that chooses concrete implementations. Other code depends
+on the Protocols in ``app.services.interfaces``.
+"""
+
 from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends
-from psycopg import Connection
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from psycopg import Connection
 
 from app.core.config import settings
 from app.db.session import get_connection
-from app.repositories.chunks import ChunkRepository
-from app.services.chunking import SectionSplitter
-from app.services.embeddings import OllamaEmbedder
-from app.services.interfaces import Embedder, Reranker, TextSplitter
-from app.services.search import HybridSearchService
-from app.services.reranker import CrossEncoderReranker
-from app.repositories.documents import DocumentRepository
-from app.services.ingestion import IngestionService
-from app.services.loaders.pdf import PdfLoader
-from app.services.loaders.registry import LoaderRegistry
-from app.services.loaders.text import TextLoader
-from app.services.loaders.docx import DocxLoader
-from app.services.loaders.html import HtmlLoader
+from app.repositories import ChunkRepository, DocumentRepository
+from app.services import (
+    CrossEncoderReranker,
+    Embedder,
+    HybridSearchService,
+    IngestionService,
+    OllamaEmbedder,
+    Reranker,
+    SectionSplitter,
+    TextSplitter,
+)
+from app.services.loaders import DocxLoader, HtmlLoader, LoaderRegistry, PdfLoader, TextLoader
 
 
 @lru_cache
 def get_embedder() -> Embedder:
+    """Return the shared embedding client."""
     return OllamaEmbedder(
         model=settings.embedding_model,
         base_url=settings.ollama_base_url,
@@ -32,11 +38,13 @@ def get_embedder() -> Embedder:
 
 @lru_cache
 def get_reranker() -> Reranker:
+    """Return the shared reranker. The first call is slow because it loads the model."""
     return CrossEncoderReranker(model=settings.reranker_model)
 
 
 @lru_cache
 def get_text_splitter() -> TextSplitter:
+    """Return the shared splitter, using the configured chunk size and overlap."""
     return RecursiveCharacterTextSplitter(
         chunk_size=settings.chunk_size,
         chunk_overlap=settings.chunk_overlap,
@@ -45,6 +53,7 @@ def get_text_splitter() -> TextSplitter:
 
 @lru_cache
 def get_loader_registry() -> LoaderRegistry:
+    """Return the registry that maps each supported file extension to its loader."""
     text_loader = TextLoader()
     html_loader = HtmlLoader()
     return LoaderRegistry({
@@ -58,7 +67,14 @@ def get_loader_registry() -> LoaderRegistry:
 
 
 def build_ingestion_service(conn: Connection) -> IngestionService:
-    """Composition root for ingestion; used outside request scope too."""
+    """Build an ingestion service bound to the given connection.
+
+    This is a plain function rather than a FastAPI dependency because background
+    tasks and scripts also need it, outside any request.
+
+    Args:
+        conn: Open connection. The caller owns the transaction.
+    """
     return IngestionService(
         DocumentRepository(conn),
         ChunkRepository(conn),
@@ -74,11 +90,13 @@ RerankerDep = Annotated[Reranker, Depends(get_reranker)]
 
 
 def get_chunk_repository(conn: ConnDep) -> ChunkRepository:
+    """Return a chunk repository bound to the request's connection."""
     return ChunkRepository(conn)
 
 ChunkRepoDep = Annotated[ChunkRepository, Depends(get_chunk_repository)]
 
 def get_search_service(repo: ChunkRepoDep, embedder: EmbedderDep, reranker: RerankerDep) -> HybridSearchService:
+    """Return a hybrid search service for the current request."""
     return HybridSearchService(repo, embedder, reranker)
 
 SearchServiceDep = Annotated[HybridSearchService, Depends(get_search_service)]

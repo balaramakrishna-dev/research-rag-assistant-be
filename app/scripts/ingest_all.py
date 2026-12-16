@@ -1,13 +1,23 @@
+"""Ingest every PDF in ``data/papers``.
+
+Run from the project root with ``python -m app.scripts.ingest_all``.
+"""
+
 from pathlib import Path
 
 from app.api.deps import build_ingestion_service
 from app.db.session import pool
-from app.services.ingestion import EmptyDocumentError
+from app.services import EmptyDocumentError
 
 PAPERS_DIR = Path("data/papers")
 
 
 def main() -> None:
+    """Ingest each PDF in its own transaction and print the outcome.
+
+    Unchanged files are skipped. A file with no extractable text is reported and
+    does not stop the run.
+    """
     pool.open(wait=True)
     try:
         for pdf in sorted(PAPERS_DIR.glob("*.pdf")):

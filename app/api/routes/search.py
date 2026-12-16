@@ -1,13 +1,20 @@
+"""Search endpoint."""
+
 from fastapi import APIRouter
 
 from app.api.deps import SearchServiceDep
-from app.schemas.search import SearchHit, SearchRequest, SearchResponse
-from app.models.chunk import SearchFilters
+from app.models import SearchFilters
+from app.schemas import SearchHit, SearchRequest, SearchResponse
 
 router = APIRouter(prefix="/search", tags=["search"])
 
 @router.post("", response_model=SearchResponse)
 def search(request: SearchRequest, service: SearchServiceDep) -> SearchResponse:
+    """Search document chunks with hybrid (vector and keyword) search.
+
+    Results are reranked by relevance, best first. Pass `document_ids` to limit the
+    search to specific documents.
+    """
     filters = (
         SearchFilters(document_ids=tuple(request.document_ids))
         if request.document_ids

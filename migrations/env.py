@@ -1,3 +1,5 @@
+"""Alembic environment: connects migrations to the application's database."""
+
 from logging.config import fileConfig
 
 from alembic import context
@@ -15,6 +17,7 @@ target_metadata = None
 
 
 def _database_url() -> str:
+    """Return the configured database URL with the psycopg 3 driver named."""
     # SQLAlchemy needs the driver named explicitly; we use psycopg 3.
     return settings.database_url.replace("postgresql://", "postgresql+psycopg://", 1)
 

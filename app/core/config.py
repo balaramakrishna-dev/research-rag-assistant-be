@@ -1,6 +1,15 @@
+"""Application settings, loaded from environment variables and ``.env``."""
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
+    """Typed application settings.
+
+    Each field is read from the environment variable of the same name
+    (case-insensitive), then from ``.env``, then from its default.
+    ``database_url`` has no default, so the app fails at startup without it.
+    """
+
     database_url: str
     ollama_base_url: str = "http://localhost:11434"
     embedding_model: str = "nomic-embed-text"

@@ -1,4 +1,4 @@
-"""add chunk section
+"""add chunk section.
 
 Revision ID: 99122dac3389
 Revises: 7bd1f03ee95b
@@ -19,8 +19,10 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    """Add the section heading each chunk belongs to. NULL means no heading was found."""
     op.execute("ALTER TABLE chunks ADD COLUMN section TEXT")
 
 
 def downgrade() -> None:
+    """Remove the section column."""
     op.execute("ALTER TABLE chunks DROP COLUMN section")

@@ -1,4 +1,4 @@
-"""enforce not null on core columns
+"""enforce not null on core columns.
 
 Revision ID: 7f68b56386c0
 Revises: 5366f616c484

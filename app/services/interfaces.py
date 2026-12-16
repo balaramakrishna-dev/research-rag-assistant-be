@@ -1,25 +1,44 @@
+"""Protocols that services depend on.
+
+Any class with matching methods satisfies a Protocol without inheriting from it,
+so implementations can be swapped in ``app.api.deps`` or faked in tests.
+"""
+
 from typing import Protocol
 
-from app.models.chunk import ChunkHit
-from app.models.document import LoadedDocument
+from app.models import ChunkHit, LoadedDocument
 
 
 class Embedder(Protocol):
+    """Converts text into embedding vectors."""
+
     @property
-    def dimension(self) -> int: ...
+    def dimension(self) -> int:
+        """Length of the vectors this embedder produces."""
 
-    def embed_query(self, text: str)  -> list[float]: ...
+    def embed_query(self, text: str)  -> list[float]:
+        """Embed a search query."""
 
-    def embed_document(self, texts: list[str]) -> list[list[float]]: ...
+    def embed_document(self, texts: list[str]) -> list[list[float]]:
+        """Embed document texts, returning one vector per text in the same order."""
 
 
 class Reranker(Protocol):
-    def rerank(self, query: str, hits: list[ChunkHit], limit: int) -> list[ChunkHit]: ...
+    """Reorders search hits by relevance to the query."""
+
+    def rerank(self, query: str, hits: list[ChunkHit], limit: int) -> list[ChunkHit]:
+        """Return the ``limit`` most relevant hits, best first, with updated scores."""
 
 
 class TextSplitter(Protocol):
-    def split_text(self, text: str) -> list[str]: ...
+    """Splits text into smaller chunks."""
+
+    def split_text(self, text: str) -> list[str]:
+        """Split text into chunks, in reading order."""
 
 
 class DocumentLoader(Protocol):
-    def load(self, data: bytes) -> LoadedDocument: ...
+    """Extracts text from one kind of file."""
+
+    def load(self, data: bytes) -> LoadedDocument:
+        """Extract the title and page text from raw file content."""

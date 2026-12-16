@@ -1,28 +1,36 @@
+"""Document ingestion: load, split, embed and store."""
+
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.models.chunk import NewChunk
-from app.models.document import NewDocument
-from app.repositories.chunks import ChunkRepository
-from app.repositories.documents import DocumentRepository
-from app.services.interfaces import Embedder
-from app.services.loaders.registry import LoaderRegistry
+from app.models import NewChunk, NewDocument
+from app.repositories import ChunkRepository, DocumentRepository
 from app.services.chunking import SectionSplitter
+from app.services.interfaces import Embedder
+from app.services.loaders import LoaderRegistry
 
 
 class EmptyDocumentError(ValueError):
-    pass
+    """Raised when a file has no extractable text, such as a scanned PDF."""
 
 
 @dataclass(frozen=True, slots=True)
 class IngestionResult:
+    """Outcome of ingesting one file.
+
+    ``skipped`` is True when identical content was already stored. ``document_id``
+    is then the existing document and ``chunk_count`` is 0.
+    """
+
     document_id: int
     chunk_count: int
     skipped: bool
 
 
 class IngestionService:
+    """Turns an uploaded file into searchable chunks."""
+
     def __init__(
         self,
         documents: DocumentRepository,
@@ -32,6 +40,16 @@ class IngestionService:
         splitter: SectionSplitter,
         embedding_model: str,
     ) -> None:
+        """Store the collaborators used for ingestion.
+
+        Args:
+            documents: Stores documents.
+            chunks: Stores chunks.
+            loaders: Finds the loader for each file type.
+            embedder: Creates chunk embeddings.
+            splitter: Splits pages into section-labelled chunks.
+            embedding_model: Model name saved with each chunk.
+        """
         self._documents = documents
         self._chunks = chunks
         self._loaders = loaders
@@ -40,6 +58,23 @@ class IngestionService:
         self._embedding_model = embedding_model
 
     def ingest(self, file_name: str, data: bytes) -> IngestionResult:
+        """Ingest a file, replacing any older version with the same name.
+
+        A file whose content is already stored is skipped, even under another name.
+        The caller owns the transaction and must roll back on failure, which keeps
+        the old version intact.
+
+        Args:
+            file_name: File name. Its extension selects the loader.
+            data: Raw file content.
+
+        Returns:
+            The stored document's ID and chunk count, and whether it was skipped.
+
+        Raises:
+            UnsupportedFileTypeError: If no loader handles the file extension.
+            EmptyDocumentError: If the file has no extractable text.
+        """
         # Resolve the loader first: unsupported files fail before any DB work.
         loader = self._loaders.for_file(file_name)
 

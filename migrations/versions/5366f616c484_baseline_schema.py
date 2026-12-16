@@ -1,4 +1,4 @@
-"""baseline schema
+"""baseline schema.
 
 Revision ID: 5366f616c484
 Revises:

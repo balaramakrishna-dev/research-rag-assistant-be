@@ -1,13 +1,24 @@
+"""Data access for the ``chunks`` table."""
+
 from psycopg import Connection
 
-from app.models.chunk import ChunkHit, NewChunk, SearchFilters
+from app.models import ChunkHit, NewChunk, SearchFilters
 
 
 class ChunkRepository:
+    """Stores document chunks and searches them by vector or keyword."""
+
     def __init__(self, conn: Connection) -> None:
+        """Bind the repository to a connection. The caller owns the transaction."""
         self._conn = conn
 
     def add_chunks(self, document_id: int, chunks: list[NewChunk]) -> None:
+        """Insert all chunks of a document.
+
+        Args:
+            document_id: ID of the stored document that owns the chunks.
+            chunks: Embedded chunks to insert.
+        """
         with self._conn.cursor() as cur:
             cur.executemany(
                 """
@@ -23,6 +34,16 @@ class ChunkRepository:
             )
 
     def vector_search(self, query_embedding: list[float], limit: int, filters: SearchFilters | None = None) -> list[ChunkHit]:
+        """Find the chunks closest in meaning to a query embedding.
+
+        Args:
+            query_embedding: Embedding of the search query.
+            limit: Maximum number of hits.
+            filters: Optional restrictions on which documents to search.
+
+        Returns:
+            Hits scored by cosine similarity, best first.
+        """
         rows = self._conn.execute(
             """
                 SELECT id, document_id, page_number, content, 1 - (embedding <=> %s::vector) AS score
@@ -36,6 +57,19 @@ class ChunkRepository:
         return [ChunkHit(*row) for row in rows]
 
     def keyword_search(self, query: str, limit: int, filters: SearchFilters | None = None) -> list[ChunkHit]:
+        """Find chunks that share words with the query, using BM25.
+
+        The query is matched as plain text (``|||``) rather than parsed as query
+        syntax (``@@@``), so punctuation in user input cannot cause an error.
+
+        Args:
+            query: Raw search text from the user.
+            limit: Maximum number of hits.
+            filters: Optional restrictions on which documents to search.
+
+        Returns:
+            Hits scored by BM25, best first.
+        """
         rows = self._conn.execute(
             """
                 SELECT id, document_id, page_number, content, paradedb.score(id) AS score
@@ -51,5 +85,9 @@ class ChunkRepository:
 
     @staticmethod
     def _document_ids_params(filters: SearchFilters | None,) -> tuple[list[int] | None, list[int] | None]:
+        """Return the document filter twice, once for each SQL placeholder.
+
+        Both values are None when there is no filter, which disables it in the query.
+        """
         ids = list(filters.document_ids) if filters and filters.document_ids else None
         return ids, ids

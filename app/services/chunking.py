@@ -1,7 +1,8 @@
+"""Section-aware text chunking."""
+
 import re
 
-from app.models.chunk import TextPiece
-from app.models.document import Page
+from app.models import Page, TextPiece
 from app.services.interfaces import TextSplitter
 
 _NAMED = r"abstract|introduction|related work|background|methods?|methodology|experiments?|results|discussion|conclusions?|references|acknowledg(e)?ments?|appendix"
@@ -34,10 +35,31 @@ def _join_split_headings(lines: list[str]) -> list[str]:
 
 
 class SectionSplitter:
+    """Splits pages into chunks labelled with their section heading.
+
+    Chunks never cross a page or section boundary. Headings are found by pattern,
+    so unusual ones can be missed.
+    """
+
     def __init__(self, splitter: TextSplitter) -> None:
+        """Wrap a text splitter.
+
+        Args:
+            splitter: Splits the text of each section into chunks.
+        """
         self._splitter = splitter
 
     def split(self, pages: list[Page]) -> list[TextPiece]:
+        """Split pages into chunks, carrying each section over to the next page.
+
+        The heading itself is stored as the section label, not in the chunk text.
+
+        Args:
+            pages: Document pages in reading order.
+
+        Returns:
+            Text pieces in reading order. Empty if the pages contain no body text.
+        """
         pieces: list[TextPiece] = []
         section: str | None = None
 
@@ -55,6 +77,7 @@ class SectionSplitter:
         return pieces
 
     def _flush(self, page_number: int, section: str | None, lines: list[str]) -> list[TextPiece]:
+        """Split the lines collected for one section, or return [] if they are blank."""
         text = "\n".join(lines).strip()
         if not text:
             return []

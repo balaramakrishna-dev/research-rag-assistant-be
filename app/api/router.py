@@ -1,3 +1,5 @@
+"""Aggregates every route module into a single API router."""
+
 from fastapi import APIRouter
 
 from app.api.routes import documents, health, search
