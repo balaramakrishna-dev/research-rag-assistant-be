@@ -2,9 +2,9 @@
 
 from dataclasses import replace
 
-from app.models import ChunkHit, SearchFilters
+from app.models import ChunkHit, SearchFilters, SearchResult
 from app.repositories import ChunkRepository
-from app.services.interfaces import Embedder, Reranker
+from app.services.interfaces import Embedder, QueryRewriter, Reranker
 
 RRF_K = 60
 
@@ -35,11 +35,18 @@ def reciprocal_rank_fusion(*ranked_lists: list[ChunkHit], k: int = RRF_K) -> lis
 class HybridSearchService:
     """Finds relevant chunks by combining vector search, BM25 and reranking."""
 
-    def __init__(self, repo: ChunkRepository, embedder: Embedder, reranker: Reranker) -> None:
+    def __init__(
+        self,
+        repo: ChunkRepository,
+        embedder: Embedder,
+        reranker: Reranker,
+        rewriter: QueryRewriter,
+    ) -> None:
         """Store the collaborators used by each search."""
         self._repo = repo
         self._embedder = embedder
         self._reranker = reranker
+        self._rewriter = rewriter
 
     def search(
         self,
@@ -47,8 +54,13 @@ class HybridSearchService:
         limit: int = 5,
         candidates: int = 20,
         filters: SearchFilters | None = None,
-    ) -> list[ChunkHit]:
+        rewrite: bool = False,
+    ) -> SearchResult:
         """Return the chunks most relevant to a query.
+
+        With ``rewrite``, both the original and the rewritten query are searched, and
+        hits are reranked against the original. A poor rewrite can then add weak
+        candidates but not replace the user's question.
 
         Args:
             query: The user's search query.
@@ -56,12 +68,18 @@ class HybridSearchService:
             candidates: How many hits to take from each search, and how many fused
                 hits to rerank. Higher values can find more but are slower.
             filters: Optional restrictions on which documents to search.
+            rewrite: Whether to also search with an LLM-rewritten query.
 
         Returns:
-            Reranked hits, best first.
+            Reranked hits, best first, and the rewritten query if one was used.
         """
-        query_embedding = self._embedder.embed_query(query)
-        vector_hits = self._repo.vector_search(query_embedding, candidates, filters)
-        keyword_hits = self._repo.keyword_search(query, candidates, filters)
-        fused = reciprocal_rank_fusion(vector_hits, keyword_hits)[:candidates]
-        return self._reranker.rerank(query, fused, limit)
+        rewritten = self._rewriter.rewrite(query) if rewrite else None
+        queries = [query, rewritten] if rewritten else [query]
+
+        ranked_lists: list[list[ChunkHit]] = []
+        for text in queries:
+            ranked_lists.append(self._repo.vector_search(self._embedder.embed_query(text), candidates, filters))
+            ranked_lists.append(self._repo.keyword_search(text, candidates, filters))
+
+        fused = reciprocal_rank_fusion(*ranked_lists)[:candidates]
+        return SearchResult(self._reranker.rerank(query, fused, limit), rewritten)

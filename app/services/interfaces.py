@@ -30,6 +30,13 @@ class Reranker(Protocol):
         """Return the ``limit`` most relevant hits, best first, with updated scores."""
 
 
+class QueryRewriter(Protocol):
+    """Rewrites user questions into better search queries."""
+
+    def rewrite(self, query: str) -> str | None:
+        """Return a rewritten query, or None if no usable rewrite is available."""
+
+
 class TextSplitter(Protocol):
     """Splits text into smaller chunks."""
 

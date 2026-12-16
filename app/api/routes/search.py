@@ -13,16 +13,23 @@ def search(request: SearchRequest, service: SearchServiceDep) -> SearchResponse:
     """Search document chunks with hybrid (vector and keyword) search.
 
     Results are reranked by relevance, best first. Pass `document_ids` to limit the
-    search to specific documents.
+    search to specific documents. Set `rewrite` to also search with a version of the
+    query rewritten by the LLM. If rewriting fails, only the original query is used.
     """
     filters = (
         SearchFilters(document_ids=tuple(request.document_ids))
         if request.document_ids
         else None
     )
-    hits = service.search(request.query, limit=request.limit, filters=filters)
+    result = service.search(
+        request.query,
+        limit=request.limit,
+        filters=filters,
+        rewrite=request.rewrite,
+    )
     return SearchResponse(
         query=request.query,
+        rewritten_query=result.rewritten_query,
         hits=[
             SearchHit(
                 chunk_id=h.chunk_id,
@@ -32,6 +39,6 @@ def search(request: SearchRequest, service: SearchServiceDep) -> SearchResponse:
                 content=h.content,
                 score=h.score,
             )
-            for h in hits
+            for h in result.hits
         ],
     )

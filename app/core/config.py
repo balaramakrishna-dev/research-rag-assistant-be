@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     embedding_model: str = "nomic-embed-text"
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     llm_model: str = "mistral"
+    query_rewrite_timeout_seconds: float = 60.0
     gemini_api_key: str | None = None
     chunk_size: int = 800
     chunk_overlap: int = 200

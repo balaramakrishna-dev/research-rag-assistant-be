@@ -20,6 +20,8 @@ from app.services import (
     HybridSearchService,
     IngestionService,
     OllamaEmbedder,
+    OllamaQueryRewriter,
+    QueryRewriter,
     Reranker,
     SectionSplitter,
     TextSplitter,
@@ -40,6 +42,16 @@ def get_embedder() -> Embedder:
 def get_reranker() -> Reranker:
     """Return the shared reranker. The first call is slow because it loads the model."""
     return CrossEncoderReranker(model=settings.reranker_model)
+
+
+@lru_cache
+def get_query_rewriter() -> QueryRewriter:
+    """Return the shared query rewriter."""
+    return OllamaQueryRewriter(
+        model=settings.llm_model,
+        base_url=settings.ollama_base_url,
+        timeout_seconds=settings.query_rewrite_timeout_seconds,
+    )
 
 
 @lru_cache
@@ -87,6 +99,7 @@ def build_ingestion_service(conn: Connection) -> IngestionService:
 ConnDep = Annotated[Connection, Depends(get_connection)]
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
 RerankerDep = Annotated[Reranker, Depends(get_reranker)]
+QueryRewriterDep = Annotated[QueryRewriter, Depends(get_query_rewriter)]
 
 
 def get_chunk_repository(conn: ConnDep) -> ChunkRepository:
@@ -95,9 +108,14 @@ def get_chunk_repository(conn: ConnDep) -> ChunkRepository:
 
 ChunkRepoDep = Annotated[ChunkRepository, Depends(get_chunk_repository)]
 
-def get_search_service(repo: ChunkRepoDep, embedder: EmbedderDep, reranker: RerankerDep) -> HybridSearchService:
+def get_search_service(
+    repo: ChunkRepoDep,
+    embedder: EmbedderDep,
+    reranker: RerankerDep,
+    rewriter: QueryRewriterDep,
+) -> HybridSearchService:
     """Return a hybrid search service for the current request."""
-    return HybridSearchService(repo, embedder, reranker)
+    return HybridSearchService(repo, embedder, reranker, rewriter)
 
 SearchServiceDep = Annotated[HybridSearchService, Depends(get_search_service)]
 

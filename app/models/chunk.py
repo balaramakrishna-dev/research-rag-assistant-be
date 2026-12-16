@@ -19,6 +19,16 @@ class ChunkHit:
     score: float
 
 @dataclass(frozen=True, slots=True)
+class SearchResult:
+    """Hits for a search, best first.
+
+    ``rewritten_query`` is None when rewriting was off or gave no usable query.
+    """
+
+    hits: list[ChunkHit]
+    rewritten_query: str | None = None
+
+@dataclass(frozen=True, slots=True)
 class SearchFilters:
     """Optional search restrictions. ``document_ids=None`` searches every document."""
 

@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 
 class SearchRequest(BaseModel):
-    """A search query with an optional result limit and document filter."""
+    """A search query with optional limit, document filter and rewriting."""
 
     query: str = Field(min_length=1, max_length=1000)
     limit: int = Field(default=5, ge=1, le=50)
@@ -14,6 +14,10 @@ class SearchRequest(BaseModel):
         default=None,
         examples=[None],
         description="Optional. Omit, null or [] to search all documents.",
+    )
+    rewrite: bool = Field(
+        default=False,
+        description="Also search with an LLM-rewritten query. Slower, but can help with casual questions.",
     )
 
 
@@ -34,4 +38,8 @@ class SearchResponse(BaseModel):
     """The original query and its matching chunks, best first."""
 
     query: str
+    rewritten_query: str | None = Field(
+        default=None,
+        description="The extra query that was searched, or null if none was used.",
+    )
     hits: list[SearchHit]
