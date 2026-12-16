@@ -37,11 +37,19 @@ def _join_split_headings(lines: list[str]) -> list[str]:
     return joined
 
 
+def _label_lines(page: Page) -> list[tuple[str, bool]]:
+    """Return each line of a page with whether it is a heading."""
+    lines = page.text.splitlines()
+    if page.heading_lines is not None:
+        return [(line, number in page.heading_lines) for number, line in enumerate(lines)]
+    return [(line, bool(_HEADING.match(line.strip()))) for line in _join_split_headings(lines)]
+
+
 class SectionSplitter:
     """Splits pages into chunks labelled with their section heading.
 
-    Chunks never cross a page or section boundary. Headings are found by pattern,
-    so unusual ones can be missed.
+    Chunks never cross a page or section boundary. File types such as PDF do not mark
+    their headings, so those are found by pattern and unusual ones can be missed.
     """
 
     def __init__(self, splitter: TextSplitter) -> None:
@@ -68,11 +76,10 @@ class SectionSplitter:
 
         for page in pages:
             buffer: list[str] = []
-            for line in _join_split_headings(page.text.splitlines()):
-                stripped = line.strip()
-                if _HEADING.match(stripped):
+            for line, is_heading in _label_lines(page):
+                if is_heading:
                     pieces += self._flush(page.page_number, section, buffer)
-                    section, buffer = stripped.rstrip(":"), []
+                    section, buffer = line.strip().rstrip(":"), []
                 else:
                     buffer.append(line)
             pieces += self._flush(page.page_number, section, buffer)

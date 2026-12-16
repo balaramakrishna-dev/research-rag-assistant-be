@@ -13,10 +13,15 @@ class NewDocument:
 
 @dataclass(frozen=True, slots=True)
 class Page:
-    """The text of one page. ``page_number`` starts at 1."""
+    """The text of one page. ``page_number`` starts at 1.
+
+    ``heading_lines`` holds the zero-based numbers of the lines that are headings, for
+    file types that mark them. None means unknown, so they must be found by pattern.
+    """
 
     page_number: int
     text: str
+    heading_lines: frozenset[int] | None = None
 
 
 @dataclass(frozen=True, slots=True)

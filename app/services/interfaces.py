@@ -58,5 +58,8 @@ class TextSplitter(Protocol):
 class DocumentLoader(Protocol):
     """Extracts text from one kind of file."""
 
+    def accepts(self, data: bytes) -> bool:
+        """Return whether the content is really this kind of file. Must be quick."""
+
     def load(self, data: bytes) -> LoadedDocument:
         """Extract the title and page text from raw file content."""
