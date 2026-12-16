@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 NOT_FOUND_TEXT = "The documents do not contain an answer to this question."
 
 _NOT_FOUND = "NOT_FOUND"
+_PART_NOT_FOUND_TEXT = "not found in the documents"
 _INSTRUCTIONS = f"""\
 You answer questions about scientific papers using only the sources provided.
 Rules:
@@ -31,6 +32,7 @@ Rules:
 - Be concise and use plain language. Keep numbers and units exactly as written."""
 
 _SOURCE_MARKER = re.compile(r"\s*\[S\d+(?:\s*,\s*S\d+)*\]")
+_LEADING_PUNCTUATION = re.compile(r"^\W+")
 _MAX_HISTORY_ANSWER_CHARS = 400
 
 
@@ -148,14 +150,14 @@ class AnswerService:
         async for text in self._llm.stream(_INSTRUCTIONS, _build_prompt(question, passages, history)):
             reply += text
             held += text
-            if _NOT_FOUND.startswith(reply.strip()[: len(_NOT_FOUND)]):
+            if _NOT_FOUND.startswith(_opening(reply)):
                 continue  # This may be the "no answer" marker, which users should not see.
             if ready := citations.feed(held):
                 shown += ready
                 yield AnswerDelta(ready)
             held = ""
 
-        if _NOT_FOUND not in reply and (rest := citations.feed(held) + citations.finish()):
+        if _opening(reply) != _NOT_FOUND and (rest := citations.feed(held) + citations.finish()):
             shown += rest
             yield AnswerDelta(rest)
         yield _to_answer(reply, shown, citations)
@@ -177,21 +179,35 @@ def _not_found() -> Answer:
     return Answer(NOT_FOUND_TEXT, answered=False, sources=[])
 
 
+def _opening(reply: str) -> str:
+    """Return the start of a reply, as long as the "no answer" marker, without leading punctuation.
+
+    Small models sometimes decorate the marker, as in ``[NOT_FOUND]`` or ``**NOT_FOUND**``.
+    """
+    return _LEADING_PUNCTUATION.sub("", reply)[: len(_NOT_FOUND)]
+
+
 def _to_answer(reply: str, text: str, citations: CitationFilter) -> Answer:
     """Build the final answer.
+
+    The "no answer" marker applies to the whole reply if it comes first or nothing is
+    cited. Otherwise the model answered part of the question, so that part is kept.
 
     Args:
         reply: The language model's unprocessed reply.
         text: The reply after its citations were checked.
         citations: The filter that checked them.
     """
-    if _NOT_FOUND in reply:
+    if _opening(reply) == _NOT_FOUND or (_NOT_FOUND in reply and not citations.sources):
         logger.info("The language model found no answer in the passages")
+        return _not_found()
+    if not text.strip():
+        logger.warning("Nothing was left of the generated answer after checking its citations")
         return _not_found()
     if not citations.sources:
         logger.warning("The generated answer cites no sources")
     logger.info("Answer cites %d passages", len(citations.sources))
-    return Answer(text, answered=True, sources=citations.sources)
+    return Answer(text.replace(_NOT_FOUND, _PART_NOT_FOUND_TEXT), answered=True, sources=citations.sources)
 
 
 def _to_search_query(question: str, history: Sequence[ConversationTurn]) -> str:
