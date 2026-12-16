@@ -35,3 +35,7 @@ class DocumentRepository:
     def delete_by_file_name(self, file_name: str) -> None:
         """Delete the document with this file name, if any, along with its chunks."""
         self._conn.execute("DELETE FROM documents WHERE file_name = %s", (file_name,))
+
+    def list_file_names(self) -> dict[int, str]:
+        """Return the file name of every document, keyed by document ID."""
+        return dict(self._conn.execute("SELECT id, file_name FROM documents").fetchall())

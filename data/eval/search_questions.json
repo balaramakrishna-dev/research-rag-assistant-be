@@ -1,0 +1,180 @@
+[
+  {
+    "question": "How were the 18 MeV protons degraded to lower energies?",
+    "style": "technical",
+    "file_name": "Sub-Threshold.pdf",
+    "sections": [
+      "2.2. Beam Energy Degradation"
+    ]
+  },
+  {
+    "question": "how do they slow down the beam?",
+    "style": "casual",
+    "file_name": "Sub-Threshold.pdf",
+    "sections": [
+      "2.2. Beam Energy Degradation"
+    ]
+  },
+  {
+    "question": "How was the molybdenum target material deposited on the aluminium coin?",
+    "style": "technical",
+    "file_name": "Sub-Threshold.pdf",
+    "sections": [
+      "2.1. Target Preparation"
+    ]
+  },
+  {
+    "question": "Which detector was used to measure the activities produced in the irradiated targets?",
+    "style": "technical",
+    "file_name": "Sub-Threshold.pdf",
+    "sections": [
+      "2. Experimental Setup and Methodology"
+    ]
+  },
+  {
+    "question": "what else could be making the technetium besides the dineutron reaction?",
+    "style": "casual",
+    "file_name": "Sub-Threshold.pdf",
+    "sections": [
+      "2.4. Contaminating Reaction Pathways"
+    ]
+  },
+  {
+    "question": "How is the activity from protons above the reaction threshold estimated?",
+    "style": "technical",
+    "file_name": "Sub-Threshold.pdf",
+    "sections": [
+      "2.5. Activity Induced Due to Protons Above"
+    ]
+  },
+  {
+    "question": "Which equation relates the cross section to the measured activity?",
+    "style": "technical",
+    "file_name": "Sub-Threshold.pdf",
+    "sections": [
+      "2.3. Cross-Section Calculation"
+    ]
+  },
+  {
+    "question": "how many targets did they shoot protons at?",
+    "style": "casual",
+    "file_name": "Sub-Threshold.pdf",
+    "sections": [
+      "3. Results"
+    ]
+  },
+  {
+    "question": "What upper limit does Big Bang nucleosynthesis put on the dineutron binding energy?",
+    "style": "technical",
+    "file_name": "Sub-Threshold.pdf",
+    "sections": [
+      "1. Introduction"
+    ]
+  },
+  {
+    "question": "so did they actually find two neutrons stuck together?",
+    "style": "casual",
+    "file_name": "Sub-Threshold.pdf",
+    "sections": [
+      "4. Conclusions and Outlook",
+      null
+    ]
+  },
+  {
+    "question": "Which detector technologies are used in ePIC?",
+    "style": "technical",
+    "file_name": "electron.pdf",
+    "sections": [
+      "1. Introduction"
+    ]
+  },
+  {
+    "question": "when will the new collider start running?",
+    "style": "casual",
+    "file_name": "electron.pdf",
+    "sections": [
+      "1. Introduction",
+      null
+    ]
+  },
+  {
+    "question": "How will inclusive DIS measurements at the EIC constrain parton distribution functions?",
+    "style": "technical",
+    "file_name": "electron.pdf",
+    "sections": [
+      "3.1 New Constraints on the Nucleon and Nuclear Structures"
+    ]
+  },
+  {
+    "question": "What can deeply virtual Compton scattering with polarized light ions reveal?",
+    "style": "technical",
+    "file_name": "electron.pdf",
+    "sections": [
+      "3.2 Nuclear Tomography Through Exclusive and Diffractive Process"
+    ]
+  },
+  {
+    "question": "How do parton showers affect inclusive jet production?",
+    "style": "technical",
+    "file_name": "electron.pdf",
+    "sections": [
+      "3.3 Jet and Heavy Flavor Production to Access Initial- and Final-State Effects"
+    ]
+  },
+  {
+    "question": "are they using AI to help run the collider?",
+    "style": "casual",
+    "file_name": "electron.pdf",
+    "sections": [
+      "4. Summary and Outlook"
+    ]
+  },
+  {
+    "question": "How are the prior and likelihood combined into a posterior distribution?",
+    "style": "technical",
+    "file_name": "normalization.pdf",
+    "sections": [
+      "3. The Bayesian inference framework"
+    ]
+  },
+  {
+    "question": "Which priors are used for the gamma-ray strength function parameters?",
+    "style": "technical",
+    "file_name": "normalization.pdf",
+    "sections": [
+      "4. Constraining the γSF within the Bayesian framework"
+    ]
+  },
+  {
+    "question": "Which TALYS level density model was chosen for 100Zr?",
+    "style": "technical",
+    "file_name": "normalization.pdf",
+    "sections": [
+      "5. Constraining NLD through the Bayesian framework"
+    ]
+  },
+  {
+    "question": "why can't they just measure neutron capture directly?",
+    "style": "casual",
+    "file_name": "normalization.pdf",
+    "sections": [
+      "1. Introduction"
+    ]
+  },
+  {
+    "question": "Which detector measured the gamma rays following the beta decay of 100Y?",
+    "style": "technical",
+    "file_name": "normalization.pdf",
+    "sections": [
+      "2. The normalization and uncertainty quantification in the"
+    ]
+  },
+  {
+    "question": "how do they turn the fitted parameters into a final reaction rate?",
+    "style": "casual",
+    "file_name": "normalization.pdf",
+    "sections": [
+      "6. Cross-section and Reaction-rate of 99Zr(n, γ)100Zr"
+    ]
+  }
+]

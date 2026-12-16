@@ -83,6 +83,10 @@ class ChunkRepository:
         ).fetchall()
         return [ChunkHit(*row) for row in rows]
 
+    def list_sections(self) -> set[tuple[int, str | None]]:
+        """Return every distinct (document ID, section) pair that has chunks."""
+        return set(self._conn.execute("SELECT DISTINCT document_id, section FROM chunks").fetchall())
+
     @staticmethod
     def _document_ids_params(filters: SearchFilters | None,) -> tuple[list[int] | None, list[int] | None]:
         """Return the document filter twice, once for each SQL placeholder.
