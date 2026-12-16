@@ -1,6 +1,8 @@
 """Data access for the ``chunks`` table."""
 
 import logging
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 
 from psycopg import Connection
 
@@ -131,3 +133,7 @@ class ChunkRepository:
         """
         ids = list(filters.document_ids) if filters and filters.document_ids else None
         return ids, ids
+
+
+# Opens a repository whose database connection is held only inside the ``with`` block.
+ChunkRepositoryFactory = Callable[[], AbstractContextManager[ChunkRepository]]

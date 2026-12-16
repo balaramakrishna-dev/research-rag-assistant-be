@@ -5,6 +5,8 @@ on the Protocols in ``app.services.interfaces``.
 """
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 from typing import Annotated
 
@@ -13,8 +15,8 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from psycopg import Connection
 
 from app.core.config import settings
-from app.db.session import get_connection
-from app.repositories import ChunkRepository, DocumentRepository
+from app.db.session import get_connection, pool
+from app.repositories import ChunkRepository, ChunkRepositoryFactory, DocumentRepository
 from app.services import (
     AnswerService,
     ChatLanguageModel,
@@ -147,27 +149,42 @@ QueryRewriterDep = Annotated[QueryRewriter, Depends(get_query_rewriter)]
 LanguageModelDep = Annotated[LanguageModel, Depends(get_language_model)]
 
 
-def get_chunk_repository(conn: ConnDep) -> ChunkRepository:
-    """Return a chunk repository bound to the request's connection."""
-    return ChunkRepository(conn)
+@contextmanager
+def open_chunk_repository() -> Iterator[ChunkRepository]:
+    """Open a chunk repository on a pooled connection, returned when the block ends."""
+    with pool.connection() as conn:
+        yield ChunkRepository(conn)
 
-ChunkRepoDep = Annotated[ChunkRepository, Depends(get_chunk_repository)]
+
+def get_chunk_repository_factory() -> ChunkRepositoryFactory:
+    """Return the function services use to open a chunk repository.
+
+    Services that call slow models take this instead of a connection, so they do not
+    hold one of the few pooled connections while they wait.
+    """
+    return open_chunk_repository
+
+ChunkRepositoryFactoryDep = Annotated[ChunkRepositoryFactory, Depends(get_chunk_repository_factory)]
 
 def get_search_service(
-    repo: ChunkRepoDep,
+    open_chunks: ChunkRepositoryFactoryDep,
     embedder: EmbedderDep,
     reranker: RerankerDep,
     rewriter: QueryRewriterDep,
 ) -> HybridSearchService:
     """Return a hybrid search service for the current request."""
-    return HybridSearchService(repo, embedder, reranker, rewriter)
+    return HybridSearchService(open_chunks, embedder, reranker, rewriter)
 
 SearchServiceDep = Annotated[HybridSearchService, Depends(get_search_service)]
 
 
-def get_answer_service(search: SearchServiceDep, chunks: ChunkRepoDep, llm: LanguageModelDep) -> AnswerService:
+def get_answer_service(
+    search: SearchServiceDep,
+    open_chunks: ChunkRepositoryFactoryDep,
+    llm: LanguageModelDep,
+) -> AnswerService:
     """Return an answer service for the current request."""
-    return AnswerService(search, chunks, llm)
+    return AnswerService(search, open_chunks, llm)
 
 AnswerServiceDep = Annotated[AnswerService, Depends(get_answer_service)]
 

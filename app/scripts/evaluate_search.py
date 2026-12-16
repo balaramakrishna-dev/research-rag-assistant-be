@@ -12,7 +12,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from app.api.deps import get_embedder, get_query_rewriter, get_reranker, get_search_service
+from app.api.deps import (
+    get_embedder,
+    get_query_rewriter,
+    get_reranker,
+    get_search_service,
+    open_chunk_repository,
+)
 from app.core.logging import configure_logging
 from app.db.session import open_pool, pool
 from app.repositories import ChunkRepository, DocumentRepository
@@ -62,22 +68,21 @@ def main() -> None:
     open_pool()
     try:
         with pool.connection() as conn:
-            chunks = ChunkRepository(conn)
             file_names = DocumentRepository(conn).list_file_names()
-            _check_labels(questions, {(file_names[doc_id], section) for doc_id, section in chunks.list_sections()})
+            _check_labels(questions, {(file_names[doc_id], section) for doc_id, section in ChunkRepository(conn).list_sections()})
 
-            service = get_search_service(chunks, get_embedder(), get_reranker(), get_query_rewriter())
-            ranks: list[int | None] = []
-            started = time.perf_counter()
-            for q in questions:
-                result = service.search(q.question, limit=SEARCH_DEPTH, rewrite=args.rewrite)
-                found = [(file_names[hit.document_id], hit.section) for hit in result.hits]
-                rank = first_relevant_rank(found, {(q.file_name, section) for section in q.sections})
-                ranks.append(rank)
-                print(f"{rank or '-':>3}  {q.question}")
-                if result.rewritten_query:
-                    print(f"       -> {result.rewritten_query}")
-            elapsed = time.perf_counter() - started
+        service = get_search_service(open_chunk_repository, get_embedder(), get_reranker(), get_query_rewriter())
+        ranks: list[int | None] = []
+        started = time.perf_counter()
+        for q in questions:
+            result = service.search(q.question, limit=SEARCH_DEPTH, rewrite=args.rewrite)
+            found = [(file_names[hit.document_id], hit.section) for hit in result.hits]
+            rank = first_relevant_rank(found, {(q.file_name, section) for section in q.sections})
+            ranks.append(rank)
+            print(f"{rank or '-':>3}  {q.question}")
+            if result.rewritten_query:
+                print(f"       -> {result.rewritten_query}")
+        elapsed = time.perf_counter() - started
     finally:
         pool.close()
 

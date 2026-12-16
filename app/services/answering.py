@@ -4,7 +4,7 @@ import logging
 import re
 
 from app.models import Answer, Passage, SearchFilters
-from app.repositories import ChunkRepository
+from app.repositories import ChunkRepositoryFactory
 from app.services.interfaces import LanguageModel
 from app.services.passages import build_passages
 from app.services.search import HybridSearchService
@@ -29,12 +29,20 @@ _CITATION = re.compile(r"\s*\[(S\d+(?:\s*[,;]\s*S\d+)*)\]")
 
 
 class AnswerService:
-    """Answers questions from the stored documents, with citations."""
+    """Answers questions from the stored documents, with citations.
 
-    def __init__(self, search: HybridSearchService, chunks: ChunkRepository, llm: LanguageModel) -> None:
+    No database connection is held while the language model writes the answer.
+    """
+
+    def __init__(
+        self,
+        search: HybridSearchService,
+        open_chunks: ChunkRepositoryFactory,
+        llm: LanguageModel,
+    ) -> None:
         """Store the collaborators used to answer questions."""
         self._search = search
-        self._chunks = chunks
+        self._open_chunks = open_chunks
         self._llm = llm
 
     def answer(
@@ -60,12 +68,14 @@ class AnswerService:
             LanguageModelError: If the language model fails.
         """
         hits = self._search.search(question, limit=hit_limit, filters=filters).hits
-        if not hits:
+        ranked_ids = [hit.chunk_id for hit in hits]
+        with self._open_chunks() as chunks:
+            context = chunks.get_with_neighbors(ranked_ids, neighbors)
+
+        passages = build_passages(context, ranked_ids)
+        if not passages:
             logger.info("No passages found, so the language model was not called")
             return Answer(NOT_FOUND_TEXT, answered=False, sources=[])
-
-        ranked_ids = [hit.chunk_id for hit in hits]
-        passages = build_passages(self._chunks.get_with_neighbors(ranked_ids, neighbors), ranked_ids)
 
         reply = self._llm.generate(_INSTRUCTIONS, _build_prompt(question, passages))
         if _NOT_FOUND in reply:

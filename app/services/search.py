@@ -5,7 +5,7 @@ import time
 from dataclasses import replace
 
 from app.models import ChunkHit, SearchFilters, SearchResult
-from app.repositories import ChunkRepository
+from app.repositories import ChunkRepositoryFactory
 from app.services.interfaces import Embedder, QueryRewriter, Reranker
 
 logger = logging.getLogger(__name__)
@@ -38,17 +38,20 @@ def reciprocal_rank_fusion(*ranked_lists: list[ChunkHit], k: int = RRF_K) -> lis
 
 
 class HybridSearchService:
-    """Finds relevant chunks by combining vector search, BM25 and reranking."""
+    """Finds relevant chunks by combining vector search, BM25 and reranking.
+
+    A database connection is held only while querying, not while models run.
+    """
 
     def __init__(
         self,
-        repo: ChunkRepository,
+        open_chunks: ChunkRepositoryFactory,
         embedder: Embedder,
         reranker: Reranker,
         rewriter: QueryRewriter,
     ) -> None:
         """Store the collaborators used by each search."""
-        self._repo = repo
+        self._open_chunks = open_chunks
         self._embedder = embedder
         self._reranker = reranker
         self._rewriter = rewriter
@@ -82,10 +85,13 @@ class HybridSearchService:
         rewritten = self._rewriter.rewrite(query) if rewrite else None
         queries = [query, rewritten] if rewritten else [query]
 
+        embeddings = [self._embedder.embed_query(text) for text in queries]
+
         ranked_lists: list[list[ChunkHit]] = []
-        for text in queries:
-            ranked_lists.append(self._repo.vector_search(self._embedder.embed_query(text), candidates, filters))
-            ranked_lists.append(self._repo.keyword_search(text, candidates, filters))
+        with self._open_chunks() as chunks:
+            for text, embedding in zip(queries, embeddings, strict=True):
+                ranked_lists.append(chunks.vector_search(embedding, candidates, filters))
+                ranked_lists.append(chunks.keyword_search(text, candidates, filters))
 
         fused = reciprocal_rank_fusion(*ranked_lists)[:candidates]
         hits = self._reranker.rerank(query, fused, limit)
